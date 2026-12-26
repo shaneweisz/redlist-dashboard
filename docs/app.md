@@ -103,7 +103,7 @@ Sign-in is OAuth through Supabase; `src/config/oauth-providers.ts` lists the pro
 ### The Literature tab
 
 - **Its papers are the ones the species list counts.** The sync's `literature-works.parquet` holds the ids behind each OpenAlex count, and the tab fetches those from OpenAlex. The headline is the sync's count, not the length of the list, which can differ: OpenAlex merges and removes records between syncs.
-- **A search for the name adds what the count lacks**: papers since the snapshot, and some the snapshot had no abstract for. The tab says how many. The search uses the name and its gender variants, not synonyms, and can't tell homonyms apart as the count does.
+- **A search for the name adds what the count lacks**: papers since the snapshot, and older ones it missed. The tab says how many. The search uses the name and its gender variants, not synonyms, and can't tell homonyms apart as the count does.
 - **At most the newest 100 counted papers are listed**, the most ids OpenAlex takes in one request; about 6,000 assessed species have more.
 - **Everything else is a second list, closed until opened**: works that mention the species only in their full text, often in passing, and the other sources. Mixed into one list of the newest matches, those pushed out the papers about the species.
 

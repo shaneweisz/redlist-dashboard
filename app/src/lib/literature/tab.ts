@@ -40,10 +40,10 @@ export function goneSinceCount(papers: SpeciesPapers, total: number | null): num
 
 /**
  * Where the assessment falls in the list, or null for nowhere in it. When
- * only the most recent papers are listed and all are since the assessment, its
+ * only the most recent papers, or search hits, are listed and all are since the assessment, its
  * place is among those not listed, not at the end of these.
  */
 export function papersMarker(papers: SpeciesPapers, since: string | null): number | null {
   const position = findMarkerPosition(papers.works, since);
-  return papers.truncated && position === papers.works.length ? null : position;
+  return (papers.truncated || papers.searchCutOff) && position === papers.works.length ? null : position;
 }

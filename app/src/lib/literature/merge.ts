@@ -9,6 +9,7 @@
  *     other (sources disagree on print vs online year all the time). Between
  *     two records of one source the title must be MIN_TITLE_WORDS long: a short
  *     one ("Juncus dudleyi", "Book reviews") is shared by different works.
+ *     (One assessment's reference list doesn't repeat itself that way.)
  *
  * Merging is field-by-field rather than "pick a winner", because each source is
  * good at something different: OpenAlex has citation counts and clean metadata,
@@ -46,7 +47,7 @@ const isShortTitle = (title: string) => title.trim().split(/\s+/).length < MIN_T
  * Each paper once, by the rule the monthly count uses, so a list of the counted
  * works is as long as the count: the same title if it is long enough, whatever
  * the year or DOI (a preprint, a repository copy); else the same DOI; else the
- * same record. For OpenAlex's works only: dedupeWorks compares across sources.
+ * same record. Dated by its earliest record. For OpenAlex's works only: dedupeWorks compares across sources.
  */
 export function foldPapers(works: LiteratureWork[]): LiteratureWork[] {
   const papers = new Map<string, LiteratureWork>();
@@ -54,10 +55,15 @@ export function foldPapers(works: LiteratureWork[]): LiteratureWork[] {
     const title = isShortTitle(work.title) ? "" : work.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     const paper = title ? `title:${title}` : work.doi ? `doi:${work.doi}` : work.key;
     const seen = papers.get(paper);
-    papers.set(paper, seen ? mergeWorks(seen, work) : work);
+    if (!seen) { papers.set(paper, work); continue; }
+    const first = work.sortStamp !== null && (seen.sortStamp === null || work.sortStamp < seen.sortStamp) ? work : seen;
+    papers.set(paper, { ...mergeWorks(seen, work), ...dateOf(first) });
   }
   return [...papers.values()];
 }
+
+/** A work's date, in the four fields that carry it. */
+export const dateOf = ({ date, datePrecision, year, sortStamp }: LiteratureWork) => ({ date, datePrecision, year, sortStamp });
 
 function priorityOf(work: LiteratureWork): number {
   const best = work.sources.reduce((acc, s) => {
@@ -190,7 +196,7 @@ export function dedupeWorks(pools: LiteratureWork[][]): LiteratureWork[] {
       if (matchIndex === undefined && titleKey) {
         for (const candidate of byTitle.get(titleKey) ?? []) {
           const existing = merged[candidate];
-          if (isShortTitle(work.title) && !isPreprintPair(existing, work) && existing.sources.some((s) => work.sources.some((t) => t.id === s.id))) continue;
+          if (isShortTitle(work.title) && !isPreprintPair(existing, work) && existing.sources.some((s) => s.id !== "redlist" && work.sources.some((t) => t.id === s.id))) continue;
           // A DOI mismatch is usually real evidence of two different works (an
           // article and its erratum can share a title) — except for a preprint
           // and its published version, which are one work with two DOIs.

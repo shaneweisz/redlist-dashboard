@@ -6,11 +6,11 @@ import {
   isDegraded,
 } from "@/lib/literature/aggregate";
 import {
-  assessmentSortStamp,
   countAroundAssessment,
   findMarkerPosition,
   paginate,
 } from "@/lib/literature/timeline";
+import { sinceStamp } from "@/lib/literature/tab";
 import { withoutListed } from "@/lib/literature/merge";
 import { getSpeciesPapers, isComplete } from "@/lib/literature/papers";
 import { parseSpeciesParams } from "@/lib/literature/species-params";
@@ -68,9 +68,9 @@ export async function GET(request: NextRequest) {
     Math.max(1, parseInt(searchParams.get("perPage") || String(DEFAULT_PER_PAGE), 10) || DEFAULT_PER_PAGE),
   );
 
-  // A full date puts the marker on the right day; a bare year is placed
-  // mid-year, the same convention imprecise publication dates use.
-  const markerStamp = assessmentSortStamp(assessmentDate) ?? assessmentSortStamp(assessmentYear);
+  // As in the first list and the counts: since the assessment is from the day
+  // after it. A bare year is placed mid-year, as imprecise publication dates are.
+  const markerStamp = sinceStamp(assessmentDate, assessmentYear);
 
   try {
     const { pool, cached } = await getLiteraturePool(

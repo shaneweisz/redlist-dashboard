@@ -108,6 +108,21 @@ describe("getSpeciesPapers", () => {
     expect(datedSinceAssessment(papers, null, "2026-12-26")).toBe(0);
   });
 
+  it("doesn't call a dated paper newly dated because an undated copy merged into it", async () => {
+    getLiteratureWorks.mockResolvedValue({ works: [], dated: [{ work: BigInt(1), date: "2024-01-01" }, { work: BigInt(2), date: null }] });
+    openAlex({ records: [record(1, "One paper", "2024-01-01")], merged: { 2: record(1, "One paper", "2024-01-01") } });
+    const { works } = await getSpeciesPapers(LION);
+    expect(works.map((w) => [w.date, w.datedSinceCount])).toEqual([["2024-01-01", false]]);
+  });
+
+  it("dates a paper only the search found by its earliest record, as the count would", async () => {
+    getLiteratureWorks.mockResolvedValue(dated());
+    openAlex({ search: [
+      record(1, "The bedstraws of a wet northern meadow", "2020-01-01"), record(2, "The bedstraws of a wet northern meadow", "2006-01-01"),
+    ] });
+    expect((await getSpeciesPapers(LION)).works.map((w) => w.date)).toEqual(["2006-01-01"]);
+  });
+
   it("marks the papers the assessment cites, and leaves its other references out", async () => {
     getLiteratureWorks.mockResolvedValue(dated([1, "2010-01-01"]));
     readAssessment.mockResolvedValue({
@@ -196,5 +211,6 @@ describe("what the tab says of them", () => {
     expect(papersMarker(papers([paper("2020-01-01"), paper("2018-05-23")]), since)).toBe(1);
     expect(papersMarker(papers([paper("2020-01-01")]), since)).toBe(1);
     expect(papersMarker(papers([paper("2020-01-01")], true), since)).toBeNull();
+    expect(papersMarker({ ...papers([paper("2020-01-01")]) as object, searchCutOff: true } as never, since)).toBeNull();
   });
 });

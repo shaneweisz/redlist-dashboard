@@ -16,7 +16,7 @@ import { generateNameVariants } from "@/lib/nameVariants";
 import { getLiteratureWorks } from "@/lib/data/literature-works";
 import { reportDegraded } from "@/lib/api-response";
 import { currentRecords, MAX_WORKS_PER_REQUEST } from "./current-works";
-import { dedupeWorks, foldPapers } from "./merge";
+import { dateOf, dedupeWorks, foldPapers } from "./merge";
 import { parseDate, toSortStamp } from "./normalize";
 import { SOURCE_TIMEOUT_MS } from "./sources/http";
 import { OPENALEX_WORK_FIELDS, searchPapers, toWork, type OpenAlexWork } from "./sources/openalex";
@@ -81,12 +81,16 @@ async function load({ scientificName, sisTaxonId, colId, assessmentId }: PapersQ
   }
 
   // A merged paper keeps the key of its first record, so the counted works go first.
-  const countedKeys = new Set(counted?.works.map((w) => w.key));
+  const countedByKey = new Map(foldPapers(counted?.works ?? []).map((w) => [w.key, w]));
   const undated = counted?.undated ?? new Set<string>();
-  const works: SpeciesPaper[] = dedupeWorks([foldPapers([...(counted?.works ?? []), ...found]), cited?.works ?? []])
+  const works: SpeciesPaper[] = dedupeWorks([
+    // A counted paper keeps the count's date, whatever the search's copy says.
+    foldPapers([...countedByKey.values(), ...found]).map((w) => ({ ...w, ...dateOf(countedByKey.get(w.key) ?? w) })),
+    cited?.works ?? [],
+  ])
     // What the assessment cites and neither list holds.
     .filter((w) => w.sources.some((s) => s.id !== "redlist"))
-    .map((w) => ({ ...w, counted: countedKeys.has(w.key), datedSinceCount: undated.has(w.key) }));
+    .map((w) => ({ ...w, counted: countedByKey.has(w.key), datedSinceCount: undated.has(w.key) }));
 
   const searchCutOff = searched !== null && searched.total > searched.works.length;
   return {
@@ -110,7 +114,7 @@ async function countedWorks(
   const listed = dated.slice(0, MAX_WORKS_PER_REQUEST);
   const records = await currentRecords<OpenAlexWork>(listed.map((d) => d.work), OPENALEX_WORK_FIELDS, signal);
   const works: LiteratureWork[] = [];
-  const undated = new Set<string>();
+  const undated = new Set<string>(), withDate = new Set<string>();
   for (const { work, date } of listed) {
     const record = records.get(work.toString());
     const now = record ? toWork(record) : null;
@@ -118,10 +122,12 @@ async function countedWorks(
     // The count's date, a paper's earliest, so a paper falls on the same side
     // of the assessment here as in the count.
     const parsed = parseDate(date);
-    if (!parsed) undated.add(now.key);
+    (parsed ? withDate : undated).add(now.key);
     works.push(parsed
       ? { ...now, date: parsed.date, datePrecision: parsed.precision, year: parsed.year, sortStamp: toSortStamp(parsed.date, parsed.precision) }
       : now);
   }
+  // An undated record since merged into a dated one was that paper's copy.
+  for (const key of withDate) undated.delete(key);
   return { works, undated, truncated: dated.length > listed.length, partial: listed.some((d) => !records.has(d.work.toString())) };
 }
