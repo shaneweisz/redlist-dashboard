@@ -94,21 +94,23 @@ export function rankSpecies(rows: readonly ShardSpeciesRow[], q: string, limit: 
 /** Another name (scripts/build/search-names.ts) as shipped: the species it leads to, and the name, folded. */
 export interface ShardOtherRow extends SearchResult {
   n: string;
+  /** Its place among the species of the same name. */
+  o: number;
 }
 
 /**
- * The other names that start with q: an exact match first, then alphabetical, a
- * current name before the same old one, each species once.
+ * The other names that start with q: an exact match first, then alphabetical, the
+ * species of one name in the build's order (search-names.ts), each species once.
  */
 export function rankOther(rows: readonly ShardOtherRow[], q: string, limit: number): SearchResult[] {
   const seen = new Set<string>();
   return rows
     .filter((r) => r.n.startsWith(q))
     .sort((x, y) => Number(y.n === q) - Number(x.n === q) || cmpStr(x.n, y.n) ||
-      Number(!!x.matched_synonym) - Number(!!y.matched_synonym) || cmpStr(x.species_key ?? "", y.species_key ?? ""))
+      x.o - y.o)
     .filter((r) => !r.species_key || (!seen.has(r.species_key) && seen.add(r.species_key)))
     .slice(0, limit)
-    .map(({ n: _n, ...result }) => result);
+    .map(({ n: _n, o: _o, ...result }) => result);
 }
 
 const GENUS_RP = 3; // SUGGEST_RANKS.indexOf("genus") — class, order, family, genus

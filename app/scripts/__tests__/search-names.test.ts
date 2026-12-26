@@ -16,19 +16,27 @@ beforeAll(async () => {
   conn = await (await DuckDBInstance.create()).connect();
   // kind, matched, rank_name, id, scientific, common, assessed, col_id; later words (3) as the sync writes them.
   const name = (kind: number, matched: string, rank: string, id: number | null, sci: string, common: string, col: string | null) =>
-    `(lower('${matched}'), '${matched}', ${kind}, '${rank}', ${id}, '${sci}', '${common}', ${id != null}, ${col ? `'${col}'` : "NULL"}, 'birds', 'VU', 'aves', 'o', 'f')`;
+    `(lower('${matched}'), '${matched}', ${kind}, '${rank}', ${id}, '${sci}', '${common}', ${id != null}, ${col ? `'${col}'` : "NULL"}, 'birds', 'VU', 'aves', 'o', 'f', 0)`;
   await conn.run(`COPY (SELECT * FROM (VALUES
     ${[
       name(0, "Bucorvus abyssinicus", "Northern Ground-hornbill", 1, "Bucorvus abyssinicus", "Northern Ground-hornbill", null),
       name(1, "Northern Ground-hornbill", "Northern Ground-hornbill", 1, "Bucorvus abyssinicus", "Northern Ground-hornbill", null),
-      `('ground-hornbill', 'Northern Ground-hornbill', 3, 'Northern Ground-hornbill', 1, 'Bucorvus abyssinicus', 'Northern Ground-hornbill', true, NULL, 'birds', 'VU', 'aves', 'o', 'f')`,
+      `('ground-hornbill', 'Northern Ground-hornbill', 3, 'Northern Ground-hornbill', 1, 'Bucorvus abyssinicus', 'Northern Ground-hornbill', true, NULL, 'birds', 'VU', 'aves', 'o', 'f', 0)`,
       name(4, "Northern Ground Hornbill", "Northern Ground Hornbill", 1, "Bucorvus abyssinicus", "Northern Ground-hornbill", null),
       name(0, "Puma concolor", "Puma", 2, "Puma concolor", "Puma", null),
+      name(0, "Sola communis", "", 3, "Sola communis", "", null),
+      name(2, "communis", "", 3, "Sola communis", "", null),
       name(0, "Alia rarae", "", null, "Alia rarae", "", "C1"),
-      `('rarae', 'Alia rarae', 2, '', NULL, 'Alia rarae', '', false, 'C1', 'birds', 'NE', 'aves', 'o', 'f')`,
+      `('rarae', 'Alia rarae', 2, '', NULL, 'Alia rarae', '', false, 'C1', 'birds', 'NE', 'aves', 'o', 'f', 0)`,
     ].join(",\n")}
-  ) t(name_lo, matched_name, name_kind, rank_name, id, scientific_name, common_name, assessed, col_id, taxon_group, category, class_name, order_name, family)) TO '${uri("name-index.parquet")}'`);
-  await conn.run(`COPY (SELECT 'Felis concolorix' AS synonym_name, 2::BIGINT AS sis_id, NULL AS accepted_col_id UNION ALL SELECT 'Vetus xena', NULL, 'C1' UNION ALL SELECT 'Vetus xena var. minor', NULL, 'C1' UNION ALL SELECT 'Solus tantum var. minor', NULL, 'C1') TO '${uri("synonym-index.parquet")}'`);
+  ) t(name_lo, matched_name, name_kind, rank_name, id, scientific_name, common_name, assessed, col_id, taxon_group, category, class_name, order_name, family, gbif_georeferenced_records_count)) TO '${uri("name-index.parquet")}'`);
+  await conn.run(`COPY (SELECT * FROM (VALUES
+    ('Felis concolorix', 2::BIGINT, NULL), ('Vetus xena', NULL, 'C1'), ('Vetus xena var. minor', NULL, 'C1'), ('Bursa bursa-pastoris', NULL, 'C1'),
+    -- Only varieties: the nominate one's species comes first.
+    ('Solus tantum var. minor', 2, NULL), ('Solus tantum var. tantum', NULL, 'C1'),
+    -- One old name of three: the one that kept the epithet, then the assessed one.
+    ('Prior communis', NULL, 'C1'), ('Prior communis', 2, NULL), ('Prior communis', 3, NULL)
+  ) t(synonym_name, sis_id, accepted_col_id)) TO '${uri("synonym-index.parquet")}'`);
   fs.mkdirSync(uri("species"));
   await conn.run(`COPY (SELECT * FROM (VALUES
     ('col-C1', 'C1', 'Alia rarae', true, true), ('mdd-9', NULL, 'Novus rara', true, true), ('col-C3', 'C3', 'Assessed elsewhere', true, false)
@@ -51,15 +59,21 @@ describe("search_names", () => {
 
 describe("other_names", () => {
   it("holds old names and species in no index, not what the index has", async () => {
-    const got = await rows("SELECT n, id, row_key, matched_synonym FROM other_names ORDER BY n");
-    expect(got.map((r) => [r.n, r.id == null ? null : Number(r.id), r.row_key, r.matched_synonym])).toEqual([
-      ["concolorix", 2, null, "Felis concolorix"],
-      ["felis concolorix", 2, null, "Felis concolorix"],
+    const got = await rows("SELECT n, coalesce(row_key, 'sis-' || id) AS key, matched_synonym FROM other_names ORDER BY n, o");
+    expect(got.map((r) => [r.n, r.key, r.matched_synonym])).toEqual([
+      ["bursa bursa pastoris", "col-C1", "Bursa bursa-pastoris"],
+      ["concolorix", "sis-2", "Felis concolorix"],
+      ["felis concolorix", "sis-2", "Felis concolorix"],
       // Not by "rara": "rarae", an epithet the index has, starts with it.
-      ["novus rara", null, "mdd-9", null],
-      // An awaiting species' old varieties only where nothing has the name without; none by epithet.
-      ["solus tantum var. minor", null, "col-C1", "Solus tantum var. minor"],
-      ["vetus xena", null, "col-C1", "Vetus xena"],
+      ["novus rara", "mdd-9", null],
+      ["prior communis", "sis-3", "Prior communis"],
+      ["prior communis", "sis-2", "Prior communis"],
+      ["prior communis", "col-C1", "Prior communis"],
+      ["solus tantum", "col-C1", "Solus tantum"],
+      ["solus tantum", "sis-2", "Solus tantum"],
+      ["solus tantum var. minor", "sis-2", "Solus tantum var. minor"],
+      ["tantum", "sis-2", "Solus tantum var. minor"],
+      ["vetus xena", "col-C1", "Vetus xena"], // not its variety: the name is there without
     ]);
   });
 });

@@ -134,6 +134,7 @@ async function main() {
       ...(r.row_key != null ? { species_key: String(r.row_key) } : {}),
       ...(r.matched_synonym != null ? { matched_synonym: String(r.matched_synonym) } : {}),
       n: String(r.n),
+      o: Number(r.o),
     }));
     const byKey = new Map<string, ShardOtherRow[]>();
     const letters = n > COMPLETE_MAX ? 3 : 2;

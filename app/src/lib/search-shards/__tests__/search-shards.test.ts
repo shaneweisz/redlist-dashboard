@@ -78,17 +78,17 @@ describe("rankOther", () => {
       row("panthera uncia abc", "Panthera uncia", null, "sis-1"),
       row("panthera uncia", "Panthera other", null, "sis-2"),
       row("panthea", "Panthea x", null, "col-X"),
-    ];
+    ].map((r) => ({ ...r, o: 1 }));
     expect(rankOther(rows, "panthera uncia", 10).map((r) => r.species_key)).toEqual(["sis-2", "sis-1"]);
     expect(rankOther(rows, "panth", 1).map((r) => r.species_key)).toEqual(["col-X"]);
     expect(rankOther(rows, "panth", 1)[0]).not.toHaveProperty("n");
   });
 });
 
-it("rankOther puts the species of that name before one it is an old name of", () => {
+it("rankOther keeps the build's order among the species of one name", () => {
   const rows = [
-    { ...row("faramea tenuifolia", "Faramea occidentalis", null, "sis-1"), matched_synonym: "Faramea tenuifolia" },
-    row("faramea tenuifolia", "Faramea tenuifolia", null, "wcvp-1"),
+    { ...row("faramea tenuifolia", "Faramea occidentalis", null, "sis-1"), matched_synonym: "Faramea tenuifolia", o: 2 },
+    { ...row("faramea tenuifolia", "Faramea tenuifolia", null, "wcvp-1"), o: 1 },
   ];
   expect(rankOther(rows, "faramea", 10).map((r) => r.species_key)).toEqual(["wcvp-1", "sis-1"]);
 });
