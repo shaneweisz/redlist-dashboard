@@ -62,7 +62,7 @@ export function SpeciesTable() {
   // (species-columns.tsx). On a phone the table is as
   // wide as its columns and scrolls sideways, the name column staying put, a
   // fade at the right edge while there is more to see.
-  const { columns: cols, wide, grouped, scroll, nameWidth } = useSpeciesColumns();
+  const { columns: cols, wide, grouped, tallHead, scroll, nameWidth } = useSpeciesColumns();
   const tableWidth = scroll ? `calc(${nameWidth} + ${cols.reduce((n, c) => n + parseFloat(c.width), 0)}rem)` : undefined;
   // What stands in for the rows is centred in the part of the table in view,
   // not in the table, whose middle can be off the screen's edge.
@@ -131,7 +131,7 @@ export function SpeciesTable() {
               {cols.map((c) => <col key={c.key} style={{ width: c.width }} />)}
             </colgroup>
             <thead className="sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-500 dark:text-zinc-400 select-none">
-              <tr className={grouped ? "" : "border-b border-zinc-200 dark:border-zinc-700"}>
+              <tr className={grouped ? "" : `border-b border-zinc-200 dark:border-zinc-700 ${tallHead ? "h-[3.375rem]" : ""}`}>
                 {/* The name filter, beside the heading of the column it searches. */}
                 <th rowSpan={span} className={`px-2 py-1 text-left ${scroll ? "sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800" : ""}`}>
                   <div className="flex items-center gap-2">

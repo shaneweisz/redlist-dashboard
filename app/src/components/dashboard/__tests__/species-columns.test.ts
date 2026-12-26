@@ -9,7 +9,7 @@ vi.mock("@/components/dashboard/DashboardContext", () => ({ useDashboard: vi.fn(
 /** The list's columns for a state of the dashboard, on a window wider than a phone. */
 function columnsFor(state: Record<string, unknown>) {
   vi.mocked(useDashboard).mockReturnValue({
-    assessmentScope: null, isNewAssessments: false, listWide: false, placeState: { answer: null }, sortField: null, speciesDetails: {}, ...state,
+    assessmentScope: null, isNewAssessments: false, listWide: false, placeState: { filter: null, answer: null }, selectedSpeciesKey: null, sortField: null, sortField2: null, speciesDetails: {}, ...state,
   } as unknown as ReturnType<typeof useDashboard>);
   let out: ReturnType<typeof useSpeciesColumns> | undefined;
   const Probe = () => { out = useSpeciesColumns(); return null; };
@@ -19,21 +19,37 @@ function columnsFor(state: Record<string, unknown>) {
 const keys = (state: Record<string, unknown>) => columnsFor(state).columns.map((c) => c.key);
 
 describe("the narrow list's columns", () => {
-  it("are category, date and GBIF, whichever of them it is sorted by", () => {
-    for (const sortField of [null, "category", "year", "totalGbif", "relevance"]) {
-      expect(keys({ sortField })).toEqual(["category", "date", "gbif"]);
+  it("are category, date, and GBIF records in all and New, whichever of them it is sorted by", () => {
+    for (const sortField of [null, "category", "year", "totalGbif", "newGbif", "relevance"]) {
+      const { columns, grouped } = columnsFor({ sortField });
+      expect(columns.map((c) => [c.key, c.heading, c.group])).toEqual([
+        ["category", "Cat.", undefined], ["date", "Date", undefined],
+        ["gbif", "Total", "GBIF records"], ["gbifNew", "New", "GBIF records"],
+      ]);
+      expect(grouped).toBe(true);
     }
   });
 
+  it("leave New GBIF out beside an open species or a place's records, unless sorted by it", () => {
+    const place = { placeState: { filter: {}, answer: { records: new Map() } } };
+    expect(columnsFor({ selectedSpeciesKey: 1 })).toMatchObject({ grouped: false, columns: [{ key: "category" }, { key: "date" }, { key: "gbif", heading: "GBIF" }] });
+    expect(keys(place)).toEqual(["category", "date", "gbifHere", "gbif"]);
+    // Nor while the place's records are on their way.
+    expect(keys({ placeState: { filter: {}, answer: null } })).toEqual(["category", "date", "gbif"]);
+    expect(keys({ selectedSpeciesKey: 1, sortField: "newGbif" })).toEqual(["category", "date", "gbif", "gbifNew"]);
+    expect(keys({ selectedSpeciesKey: 1, sortField2: "newGbif" })).toEqual(["category", "date", "gbif", "gbifNew"]);
+    const sorted = columnsFor({ ...place, sortField: "newGbif" });
+    expect(sorted.columns.slice(2).map((c) => [c.heading, c.group])).toEqual([["Here", "GBIF records"], ["Total", "GBIF records"], ["New", "GBIF records"]]);
+  });
+
   it.each([
-    ["newGbif", "gbifNew", "New GBIF"],
     ["newOpenalex", "openalexNew", "New OpenAlex"],
     ["newBhl", "bhlNew", "New BHL"],
     ["openalexWorks", "openalex", "OpenAlex"],
     ["bhlWorks", "bhl", "BHL"],
     ["countryCount", "countries", "Countries"],
     ["assessmentCount", "assessments", "Times assessed"],
-  ])("have the one it is sorted by too: %s", (sortField, key, heading) => {
+  ])("have the one it is sorted by too, in New GBIF's place: %s", (sortField, key, heading) => {
     const { columns, grouped } = columnsFor({ sortField });
     expect(columns).toHaveLength(4);
     expect(grouped).toBe(false);
@@ -55,6 +71,12 @@ describe("the narrow list's columns", () => {
     expect(keys({ sortField: "countryCount", isNewAssessments: true })).toEqual(["date", "countries", "gbif", "openalex", "bhl"]);
     expect(keys({ sortField: "assessmentCount", isNewAssessments: true })).toEqual(["date", "gbif", "openalex", "bhl"]);
   });
+});
+
+it("the heading is as tall with New GBIF as without it, so opening a species doesn't page the list anew", () => {
+  expect(columnsFor({}).tallHead).toBe(true);
+  expect(columnsFor({ selectedSpeciesKey: 1 }).tallHead).toBe(true);
+  expect(columnsFor({ isNewAssessments: true }).tallHead).toBe(false);
 });
 
 describe("the wide list's columns", () => {
