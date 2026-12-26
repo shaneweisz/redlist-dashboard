@@ -26,7 +26,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa,
     setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
-    selectedSystems, setFilter, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
+    selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
   // Once a country is picked the map shrinks to a locator beside a full-size
@@ -141,7 +141,6 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
       disableAllSpecies={isNewAssessments}
       layoutMode={layoutOverride ?? layoutMode}
       groupsView={filters.groupsView}
-      onGroupsViewChange={(view) => setFilter("groupsView", view)}
       onLayoutModeChange={setLayoutMode}
       countryModeContent={countryModeContent}
       countryPillsContent={countryPillsContent}

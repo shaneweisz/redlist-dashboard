@@ -11,6 +11,7 @@ import { PanesLayout } from "@/components/dashboard/panes/PanesLayout";
 import { PanesBar } from "@/components/dashboard/panes/PanesBar";
 import { ScopePicker } from "@/components/dashboard/ScopePicker";
 import { GroupBy } from "@/components/dashboard/GroupBy";
+import { GroupsViewSwitch } from "@/components/dashboard/GroupsViewSwitch";
 import { ExampleLink, Examples } from "@/components/dashboard/Examples";
 import { ChecklistLink } from "@/components/ChecklistLink";
 import { SpeciesSearchBar } from "@/components/SpeciesSearchBar";
@@ -99,7 +100,10 @@ export default function RedListView(props: RedListViewProps = {}) {
         heading of the table it changes; on a phone, under the search. */}
     <div className="mb-3 md:mb-4 flex flex-col items-start gap-y-2">
       <div className="sm:hidden w-full"><SpeciesSearchBar /></div>
-      <GroupBy />
+      <div className="w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <GroupBy />
+        {layoutMode === "ssc" && <GroupsViewSwitch />}
+      </div>
     </div>
     <div className="space-y-1 min-w-0 flex-1 flex flex-col min-h-0">
       {/* Country View's landing map is sized by a flex chain that runs from

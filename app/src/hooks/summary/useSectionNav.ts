@@ -51,7 +51,8 @@ export function useSectionNav({ on, table: inTable, boxRef, startAtColumn }: {
   /** The link last pressed: near the end of the page, its section can't reach the top to be found there. */
   const pressed = useRef<string | null>(null);
 
-  const offset = heights.site + heights.bar + (!inTable ? 0 : fits ? heights.head : STUCK_HEAD_HEIGHT);
+  // The directory has no head to clear, only the bar: a pixel more, so rounding does not leave the section before current.
+  const offset = heights.site + heights.bar + (!inTable ? 1 : fits ? heights.head : STUCK_HEAD_HEIGHT);
   const sectionEl = (id: string) => boxRef.current?.querySelector<HTMLElement>(`[data-ssc-section="${id}"]`) ?? null;
 
   useLayoutEffect(() => {

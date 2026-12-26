@@ -16,7 +16,7 @@ import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-record
 import { summaryLayout } from "@/lib/summary/layout";
 import { grandTotals } from "@/lib/summary/rows";
 import type { SelectedRow } from "@/lib/summary/types";
-import { DirectoryHeading, GroupDirectory } from "./summary/GroupDirectory";
+import { GroupDirectory } from "./summary/GroupDirectory";
 import { FlatSections } from "./summary/FlatSections";
 import { SectionBar } from "./summary/SectionBar";
 import { SelectionPath } from "./summary/PathRows";
@@ -52,7 +52,6 @@ interface Props {
   onLayoutModeChange: (mode: LayoutMode) => void;
   /** The Specialist Group page as a directory, in either order, or as the table. */
   groupsView?: GroupsView;
-  onGroupsViewChange?: (view: GroupsView) => void;
   /** Rendered full width, always visible, when layoutMode === "country" — a
    * promoted WorldMap/CountryStatsList panel built by RedListView (which already
    * owns the country-stats data and click-through wiring), kept out of this
@@ -99,7 +98,7 @@ interface Props {
  * flat views' sections and the columns each have a hook (hooks/summary/); the
  * arithmetic is in lib/summary/; the rows are in ./summary/.
  */
-export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", onGroupsViewChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const scope = useSummaryScope({ layoutMode, placeScoped, countryScope, realmScope, assessmentScope });
   const { countryPart } = scope;
   const described = useDescribedSource();
@@ -250,7 +249,6 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             Country mode already gets its gap from the real grid box's own
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {sscPage && !flat.failed && flat.sections && <DirectoryHeading sections={flat.sections} view={groupsView} onViewChange={(view) => onGroupsViewChange?.(view)} />}
         {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} table={!directory} />}
         {directory ? (
           <GroupDirectory ref={setBox} sections={flat.sections ?? []} byAssessed={groupsView === "assessed"} stuckHeight={sectionNav.offset} nav={nav} />
