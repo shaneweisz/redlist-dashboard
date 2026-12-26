@@ -21,6 +21,8 @@
  *   - OpenAlex: a binomial is two consecutive words of the title or abstract
  *     (punctuation stripped) that are a CoL species-rank name. Only literature
  *     types count, not retracted works (LITERATURE_TYPES).
+ *   - The Red List's own records in OpenAlex don't count (RED_LIST_SOURCE): an
+ *     assessment is not a paper about the species it assesses.
  *   - BHL: the names its own name-finding confirmed on a page, credited to the
  *     article the page is in, else to the volume.
  *   - The same paper: OpenAlex records with the same title (letters and digits,
