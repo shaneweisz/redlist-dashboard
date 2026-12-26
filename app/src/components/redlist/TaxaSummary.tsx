@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useRef } from "react";
 import { type LayoutMode } from "@/hooks/useFilterParams";
 import { useDescribedSource } from "@/hooks/summary/useDescribedSource";
 import { useFlatSections } from "@/hooks/summary/useFlatSections";
+import { useSectionNav } from "@/hooks/summary/useSectionNav";
 import { useMultiSelectHold } from "@/hooks/summary/useMultiSelectHold";
 import { useReportSelectedRow } from "@/hooks/summary/useReportSelectedRow";
 import { useSummaryAutoScroll } from "@/hooks/summary/useSummaryAutoScroll";
@@ -16,6 +17,7 @@ import { summaryLayout } from "@/lib/summary/layout";
 import { grandTotals } from "@/lib/summary/rows";
 import type { SelectedRow } from "@/lib/summary/types";
 import { FlatSections } from "./summary/FlatSections";
+import { SectionBar } from "./summary/SectionBar";
 import { SelectionPath } from "./summary/PathRows";
 import { SummaryFooter } from "./summary/SummaryFooter";
 import { ColumnMenu, SummaryHead } from "./summary/SummaryHead";
@@ -106,8 +108,19 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   });
   const { table1aMode, sscMode, countryMode, realmMode, flatMode, countryGridCols, countryTableSmall } = form;
   const { menuRef, menuButtonRef, ...columns } = useSummaryColumns(form.scopeStyleColumns);
-  const flat = useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode });
-  const { scrollBoxRef, rightFade } = useSummaryAutoScroll({ rowsIn: taxa, flatLoading: flat.loading, layoutMode });
+  const flat = useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode, selectedSubgroups });
+  const { scrollBoxRef, rightFade, startAtColumn } = useSummaryAutoScroll({ rowsIn: taxa, flatLoading: flat.loading, layoutMode });
+  // The Specialist Groups' own page, not the breadcrumb's picker of them: every
+  // section open on one long page, with links to them.
+  const sscPage = sscMode && !fullTable;
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const setBox = useCallback((el: HTMLDivElement | null) => {
+    boxRef.current = el;
+    const done = scrollBoxRef(el);
+    return () => { boxRef.current = null; done?.(); };
+  }, [scrollBoxRef]);
+  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef, startAtColumn });
+  const stuck = sscPage && sectionNav.fits;
 
   // Only the very first load (no data at all yet, in any mode) blanks the
   // WHOLE component out to this — in country mode the table itself is still
@@ -158,6 +171,9 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     // the biggest lever for giving the bars more room in a narrower table.
     taxonCellPad: form.scopeStyleColumns ? "px-2 py-2 md:py-2.5" : cellPad,
     describedSource: described.describedSource,
+    sscPage,
+    headStuckAt: stuck ? sectionNav.heights.site + sectionNav.heights.bar : null,
+    sectionStuckAt: stuck ? sectionNav.heights.site + sectionNav.heights.bar + sectionNav.heights.head : null,
   };
   const nav: SummaryNav = {
     selectedTaxa, selectedSubgroups, fullTable, disableAllSpecies,
@@ -225,7 +241,9 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             Country mode already gets its gap from the real grid box's own
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        <div ref={scrollBoxRef} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={rightFade}>
+        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} />}
+        {/* --ssc-stuck: what is stuck above the groups, which one tabbed to scrolls clear of. */}
+        <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={{ ...rightFade, ...(sscPage ? { "--ssc-stuck": `${sectionNav.offset + (stuck ? 44 : 8)}px` } : {}) } as React.CSSProperties}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and
               Relatives)") widened the sticky name column until the table
@@ -234,7 +252,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
               width there instead, and a longer name wraps onto a second line
               (cut short, "Eulipotyphla (Hedgehogs…" hid what the group is;
               with no set width, every name wrapped at its first space). */}
-          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : "w-full"}>
+          <table className={countryMode ? `w-full [&_tbody_td:first-child]:whitespace-normal ${countryTableSmall ? "[&_tbody_td:first-child>div]:w-[11.5rem]" : "[&_tbody_td:first-child>div]:w-[10rem] sm:[&_tbody_td:first-child>div]:w-[15rem]"} [&_tbody_td:first-child>div>span]:min-w-0 [&_tbody_td:first-child>div>span]:break-words` : sscPage ? "w-full [&_tbody_:is(button,[tabindex])]:scroll-mt-[var(--ssc-stuck)] max-sm:[&_:is(th,td):first-child]:min-w-[44vw] max-sm:[&_:is(th,td):first-child]:max-w-[44vw] sm:[&_tbody_td]:py-1.5 sm:[&_[data-percent-bar]]:min-w-[160px] sm:max-lg:[&_:is(th,td)]:px-2" : "w-full"}>
             <SummaryHead layout={layout} columns={columns} menuButtonRef={menuButtonRef} flat={flat} described={described}
               onViewTable1a={!layoutMode && !fullTable && selectedTaxa.size === 0 ? () => onLayoutModeChange("table1a") : undefined} />
         <tbody className="transition-opacity duration-200">

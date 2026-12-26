@@ -9,6 +9,11 @@ export type RowLayout = SummaryLayout & {
   /** The sticky name column's padding: tighter in the scope views, to leave the bars more room. */
   taxonCellPad: string;
   describedSource: DescribedSource;
+  /** The Specialist Groups as the page, every section open (SectionBar), not the breadcrumb's picker. */
+  sscPage: boolean;
+  /** There, how far down the window the column headings and the sections' stay in view; null where they scroll away. */
+  headStuckAt: number | null;
+  sectionStuckAt: number | null;
 };
 
 /** Where the page is, and how a row's click moves it. */

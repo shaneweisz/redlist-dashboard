@@ -26,17 +26,18 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
   /** Offered in the # Described heading's note, where Table 1a is cited: the way into it. */
   onViewTable1a?: () => void;
 }) {
-  const { isVisible, flatMode, sscMode, countryMode, scopeStyleColumns, realmBars, placeBars, compactOutdated, wideOutdated, taxonCellPad } = layout;
+  const { isVisible, flatMode, sscMode, sscPage, headStuckAt, countryMode, scopeStyleColumns, realmBars, placeBars, compactOutdated, wideOutdated, taxonCellPad } = layout;
   return (
-    <thead>
+    <thead className={headStuckAt != null ? "sticky z-20 shadow-[0_1px_0_0_var(--color-zinc-200)] dark:shadow-[0_1px_0_0_var(--color-zinc-700)]" : undefined} style={{ top: headStuckAt ?? undefined }}>
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
-          <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
+          <div className={`flex items-center gap-1.5 ${sscMode && !sscPage ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
             {/* The groups' filter, beside the heading of the column it searches,
-                as the species list's name filter is. */}
-            {sscMode && (
+                as the species list's name filter is. Only the picker of groups has it:
+                on the page they are all listed, and the main search finds them. */}
+            {sscMode && !sscPage && (
               <div className="relative max-sm:order-last max-sm:basis-full sm:shrink-0 sm:w-36 font-normal">
                 <input
                   type="text"
@@ -70,7 +71,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </div>
         </th>
         {isVisible("described") && (
-          <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
+          <th data-col="described" className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
             <span className="inline-flex items-center gap-1">
               Described
               <DescribedSourceInfoIcon describedSource={described.describedSource} setDescribedSource={described.chooseDescribedSource}
@@ -79,7 +80,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </th>
         )}
         {isVisible("colDescribed") && (
-          <th className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
+          <th data-col="colDescribed" className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
         )}
         {isVisible("assessed") && (
           <th data-col="assessed" className={scopeStyleColumns && !realmBars ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
@@ -97,7 +98,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </th>
         )}
         {isVisible("outdated") && (
-          <th className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
+          <th data-col="outdated" className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
             {/* Every view carries the same header: a column that means the same
                 thing shouldn't be named two ways depending on which view you
                 reached it from. The qualifier is lighter than the label, so the
@@ -112,16 +113,16 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
         )}
 
         {isVisible("gbifUnassessed") && (
-          <th className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
+          <th data-col="gbifUnassessed" className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
         )}
         {isVisible("colNe") && (
-          <th className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
+          <th data-col="colNe" className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
         )}
         {isVisible("totalGbifObs") && (
-          <th className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
+          <th data-col="totalGbifObs" className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
         )}
         {isVisible("breakdown") && (
-          <th className={flexThClasses}>
+          <th data-col="breakdown" className={flexThClasses}>
             <span>{COLUMN_LABELS.breakdown}</span>
             <div className="flex items-center gap-1.5 mt-1 font-normal normal-case">
               {BAR_CATEGORIES.map((cat) => (

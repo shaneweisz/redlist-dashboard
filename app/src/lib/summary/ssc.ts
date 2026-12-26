@@ -31,17 +31,18 @@ export function sscGroupsUrl(scopeQs = ""): string {
 /** An SSC section's title as a row's name: "MAMMAL SPECIALIST GROUPS" → "Mammal Specialist Groups". */
 export const sectionLabel = (title: string) => title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** A group's name in a list headed "Specialist Group": "Bat Specialist Group" → "Bat". */
+export const shortGroupName = (name: string) => name.replace(/ Specialist Group$/, "").replace(/ Red List Authority$/, " RLA");
+
 export type SscGroupsResponse = { subgroupsByNode?: Record<string, SubGroupSummary[]> } | null;
 
 /**
  * The Specialist Group view's sections from its one response: a section per
  * taxon whose groups came back, each group a flat row.
  *
- * Largest first, by # assessed: the column a reader sees the order in, and
- * steady as reassessments land (by # needs updating, one stale bird put Stork
- * above Raptor). The remainder/catch-all row is pinned to the bottom
- * regardless of its own count — it reads as an appendix, not one of the named
- * groups.
+ * By name: a group's members look for their own, and an order by any count
+ * reads as a ranking of the (volunteer) groups. The remainder/catch-all row is
+ * pinned to the bottom — it reads as an appendix, not one of the named groups.
  */
 export function sscSectionsFrom(data: SscGroupsResponse): FlatSection[] {
   return SSC_SECTIONS.flatMap((section): FlatSection[] => {
@@ -68,15 +69,15 @@ export function sscSectionsFrom(data: SscGroupsResponse): FlatSection[] {
     rows.sort((a, b) => {
       if (a.group === section.catchAllId) return 1;
       if (b.group === section.catchAllId) return -1;
-      return b.totalAssessed - a.totalAssessed || b.outdated - a.outdated;
+      return a.name.localeCompare(b.name);
     });
     return [{ title: section.title, rows, catchAllId: section.catchAllId }];
   });
 }
 
 /**
- * Sections narrowed to a free-text query. Matching a SECTION title keeps that
- * whole section (typing "invertebrates" shows every invertebrate group), while
+ * Sections narrowed to a free-text query. Matching a SECTION title, or its
+ * taxon's name, keeps that whole section (typing "invertebrates" shows every invertebrate group), while
  * matching row names keeps just those rows; a section left with no rows drops
  * out entirely rather than rendering a header with nothing under it. An empty
  * query gives the sections back as they are.
@@ -85,7 +86,8 @@ export function filterSections(sections: FlatSection[], query: string): FlatSect
   const q = query.trim().toLowerCase();
   if (!q) return sections;
   return sections.flatMap((section) => {
-    if (section.title.toLowerCase().includes(q)) return [section];
+    const taxon = findNode(section.rows[0]?.parentTaxon ?? "")?.name ?? "";
+    if (section.title.toLowerCase().includes(q) || taxon.toLowerCase().includes(q)) return [section];
     const rows = section.rows.filter((r) => r.name.toLowerCase().includes(q));
     return rows.length ? [{ ...section, rows }] : [];
   });

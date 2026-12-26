@@ -7,7 +7,7 @@ import {
   soleSelectionId, subgroupFigures, withGbifMode, withNeCount,
 } from "../rows";
 import { summaryScope } from "../scope";
-import { countRows, filterSections, flatRowTargetId, sectionLabel, sscGroupsUrl, sscSectionsFrom, table1aTarget } from "../ssc";
+import { countRows, filterSections, flatRowTargetId, sectionLabel, shortGroupName, sscGroupsUrl, sscSectionsFrom, table1aTarget } from "../ssc";
 import type { FlatRow, FlatSection, SubGroupSummary, TaxonSummary } from "../types";
 
 const sub = (id: string, over: Partial<SubGroupSummary> = {}): SubGroupSummary => ({
@@ -217,20 +217,20 @@ describe("Specialist Group sections", () => {
     expect(sectionLabel("MAMMAL SPECIALIST GROUPS")).toBe("Mammal Specialist Groups");
   });
 
-  it("orders groups by assessed then outdated, the catch-all last even when largest, and drops sections that did not come back", () => {
+  it("orders groups by name, the catch-all last, and drops sections that did not come back", () => {
     const sections = sscSectionsFrom({ subgroupsByNode: {
       "ssc-groups": [
-        sub("ssc-other-mammals", { totalAssessed: 999 }),
-        sub("ssc-bat", { totalAssessed: 5, outdated: 1 }),
-        sub("ssc-cat", { totalAssessed: 5, outdated: 3 }),
-        sub("ssc-bear", { totalAssessed: 8, estimatedDescribed: 16 }),
+        sub("ssc-other-mammals", { name: "A catch-all" }),
+        sub("ssc-cat", { name: "Cat", totalAssessed: 9 }),
+        sub("ssc-bat", { name: "Bat", totalAssessed: 5 }),
+        sub("ssc-bear", { name: "Bear", totalAssessed: 8, outdated: 2, estimatedDescribed: 16 }),
       ],
       "ssc-reptile-groups": [sub("ssc-crocodile", { totalAssessed: 0 })],
     } });
     expect(sections.map((s) => s.title)).toEqual(["MAMMAL SPECIALIST GROUPS", "REPTILE SPECIALIST GROUPS"]);
-    expect(sections[0].rows.map((r) => r.group)).toEqual(["ssc-bear", "ssc-cat", "ssc-bat", "ssc-other-mammals"]);
+    expect(sections[0].rows.map((r) => r.group)).toEqual(["ssc-bat", "ssc-bear", "ssc-cat", "ssc-other-mammals"]);
     expect(sections[0].catchAllId).toBe("ssc-other-mammals");
-    expect(sections[0].rows[0]).toMatchObject({ parentTaxon: "mammals", percentAssessed: 50, percentOutdated: 25 });
+    expect(sections[0].rows[1]).toMatchObject({ parentTaxon: "mammals", percentAssessed: 50, percentOutdated: 25 });
     expect(sections[1].rows[0]).toMatchObject({ parentTaxon: "reptiles", percentAssessed: 0, percentOutdated: 0 });
     expect(sections[1].catchAllId).toBeUndefined();
     expect(sscSectionsFrom(null)).toEqual([]);
@@ -246,6 +246,17 @@ describe("Specialist Group sections", () => {
     expect(filterSections(sections, "ca").map((s) => s.rows.map((r) => r.name))).toEqual([["Cat SG"], ["Cactus and Succulent SG"]]);
     expect(filterSections(sections, "zzz")).toEqual([]);
     expect(filterSections(sections, "  ")).toBe(sections);
+  });
+
+  it("matches a section by its taxon's name", () => {
+    const fishes: FlatSection = { title: "FISH SPECIALIST GROUPS", rows: [flatRow("e", { name: "Shark SG", parentTaxon: "fishes" })] };
+    expect(filterSections([...sections, fishes], "fishes")).toEqual([fishes]);
+  });
+
+  it("shortens a group's name for a list of groups", () => {
+    expect(shortGroupName("Bat Specialist Group")).toBe("Bat");
+    expect(shortGroupName("Lizard and Tuatara Red List Authority")).toBe("Lizard and Tuatara RLA");
+    expect(shortGroupName("No / Other SSC Group")).toBe("No / Other SSC Group");
   });
 
   it("counts rows across sections", () => {

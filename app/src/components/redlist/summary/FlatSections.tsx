@@ -1,8 +1,9 @@
 import { Fragment } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import type { FlatSectionsState } from "@/hooks/summary/useFlatSections";
+import { rememberPlace } from "@/hooks/summary/useSectionNav";
 import { catchAllLast, resolveFlatRows, sectionSubtotals, type GrandTotals, type ResolvedFlatRow } from "@/lib/summary/rows";
-import { flatRowTargetId, isViewRoot, sectionLabel, table1aTarget } from "@/lib/summary/ssc";
+import { flatRowTargetId, isViewRoot, sectionLabel, shortGroupName, table1aTarget } from "@/lib/summary/ssc";
 import type { FlatSection } from "@/lib/summary/types";
 import { findNode } from "@/lib/taxonomy-utils";
 import { DescribedInfoIcon } from "../DescribedInfoIcon";
@@ -16,7 +17,7 @@ import type { RowLayout, SummaryNav } from "./types";
 const ROW_TEXT = "text-sm md:text-base text-zinc-700 dark:text-zinc-300";
 
 /** One group's row: a Specialist Group, or a row of Table 1a. */
-function GroupRow({ row, layout, nav }: { row: ResolvedFlatRow; layout: RowLayout; nav: SummaryNav }) {
+function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchAll: boolean; layout: RowLayout; nav: SummaryNav }) {
   const { isVisible, sscMode, taxonCellPad } = layout;
   return (
     <tr
@@ -31,6 +32,7 @@ function GroupRow({ row, layout, nav }: { row: ResolvedFlatRow; layout: RowLayou
           // onNavigateToSubgroup clears the layout atomically as part of the
           // same history push — don't also clear it here, or the navigation
           // splits into two separate back-button steps.
+          if (layout.sscPage) rememberPlace(e.currentTarget.closest<HTMLElement>("[data-summary-table]"));
           nav.onNavigateToSubgroup?.(row.parentTaxon ?? "mammals", row.group);
           return;
         }
@@ -45,10 +47,15 @@ function GroupRow({ row, layout, nav }: { row: ResolvedFlatRow; layout: RowLayou
       }}
     >
       <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 max-w-[160px] sm:max-w-[240px] lg:max-w-[300px] bg-white dark:bg-zinc-900`}>
-        <span className={`flex items-center gap-1.5 ${sscMode ? "pl-9" : "pl-4"} min-w-0`}>
-          <span className={`${sscMode ? "text-sm" : "text-sm md:text-base"} text-zinc-900 dark:text-zinc-100 truncate`} title={row.name}>
-            {row.name}
-          </span>
+        <span className={`flex items-center gap-1.5 ${layout.sscPage ? "sm:pl-7" : sscMode ? "pl-9" : "pl-4"} min-w-0`}>
+          {sscMode ? (
+            // A button, so the keyboard reaches it; its click is the row's.
+            <button type="button" title={row.name} className={`text-sm text-left cursor-pointer truncate max-sm:whitespace-normal hover:underline ${catchAll ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}>
+              {shortGroupName(row.name)}
+            </button>
+          ) : (
+            <span className="text-sm md:text-base text-zinc-900 dark:text-zinc-100 truncate" title={row.name}>{row.name}</span>
+          )}
         </span>
       </td>
       {isVisible("described") && (
@@ -62,13 +69,13 @@ function GroupRow({ row, layout, nav }: { row: ResolvedFlatRow; layout: RowLayou
       <ColDescribedCell layout={layout} value={row.colDescribed} />
       {isVisible("assessed") && (
         <td className={flexTdClasses}>
-          <AssessedBar percent={row.percentAssessed} count={row.totalAssessed} />
+          <AssessedBar percent={row.percentAssessed} count={row.totalAssessed} neutral={sscMode} />
         </td>
       )}
       {isVisible("outdated") && (
         <td className={flexTdClasses}>
           {row.totalAssessed > 0
-            ? <OutdatedBar percent={row.percentOutdated} count={row.outdated} />
+            ? <OutdatedBar percent={row.percentOutdated} count={row.outdated} neutral={sscMode} />
             : <Dash />}
         </td>
       )}
@@ -98,18 +105,21 @@ function GroupRow({ row, layout, nav }: { row: ResolvedFlatRow; layout: RowLayou
 
 /**
  * A section: its header row, carrying the section's subtotals (so they're
- * visible without scrolling past every row), then its rows. In the SSC view
- * the header is a row like the home table's taxa — chevron, icon and name —
- * with its groups folded under it (a group-name search shows every match);
- * in Table 1a it is a band, and every row always shows.
+ * visible without scrolling past every row), then its rows. In Table 1a
+ * and on the Specialist Group page it is a band, and every row always shows.
+ * In the breadcrumb's picker of groups it is a row like the home table's taxa —
+ * chevron, icon and name — with its groups folded under it (a group-name
+ * search shows every match).
  */
 function Section({ section, flat, layout, nav }: { section: FlatSection; flat: FlatSectionsState; layout: RowLayout; nav: SummaryNav }) {
-  const { isVisible, sscMode, taxonCellPad } = layout;
+  const { isVisible, sscMode, sscPage, sectionStuckAt, taxonCellPad } = layout;
   const rows = resolveFlatRows(layout.describedSource, section.rows);
   const sub = sectionSubtotals(rows);
   // SSC: the section's taxon (its rows' parent), and whether it is open.
   const sectionTaxon = rows[0]?.parentTaxon ?? "all";
-  const sectionOpen = flat.isSectionOpen(section.title);
+  const sectionOpen = sscPage || flat.isSectionOpen(section.title);
+  const folds = sscMode && !sscPage;
+  const groupCount = rows.filter((row) => row.group !== section.catchAllId).length;
   const toggle = () => flat.toggleSection(section.title);
   // Subtotals in the SSC view's rows are in the rows' own weight (a
   // taxon row's), in Table 1a's section bands semibold.
@@ -117,20 +127,26 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
   return (
     <>
       <tr
-        className={sscMode
+        data-ssc-section={sscPage ? sectionTaxon : undefined}
+        tabIndex={sscPage ? -1 : undefined}
+        style={{ top: sectionStuckAt ?? undefined }}
+        className={sscPage
+          ? `bg-zinc-100 dark:bg-zinc-800 outline-none ${sectionStuckAt != null ? "sticky z-[15]" : ""}`
+          : sscMode
           ? "border-t border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer"
           : "bg-zinc-100 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-zinc-700"}
         onClick={() => {
-          if (!sscMode) return;
+          if (!folds) return;
           if (!flat.groupFilterActive) toggle();
         }}
       >
         {sscMode ? (
-          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 bg-white dark:bg-zinc-900`}>
+          <td className={`${stickyClasses} ${taxonCellPad} whitespace-nowrap w-0 ${sscPage ? "bg-zinc-100 dark:bg-zinc-800" : "bg-white dark:bg-zinc-900"}`}>
             <div className="flex items-center gap-2">
-              <ExpandToggle expandable={!flat.groupFilterActive} expanded={sectionOpen} onToggle={toggle} />
-              <TaxaIcon taxonId={sectionTaxon} size={22} className="flex-shrink-0" style={{ color: findNode(sectionTaxon)?.color }} />
+              {folds && <ExpandToggle expandable={!flat.groupFilterActive} expanded={sectionOpen} onToggle={toggle} />}
+              <TaxaIcon taxonId={sectionTaxon} size={sscPage ? 18 : 22} className="flex-shrink-0" style={{ color: findNode(sectionTaxon)?.color }} />
               <span title={sectionLabel(section.title)} className="font-medium text-sm md:text-base text-zinc-900 dark:text-zinc-100">{findNode(sectionTaxon)?.name ?? sectionLabel(section.title)}</span>
+              {sscPage && <span className="max-sm:hidden text-xs text-zinc-500 dark:text-zinc-400">{groupCount} {groupCount === 1 ? "group" : "groups"}</span>}
             </div>
           </td>
         ) : (
@@ -148,12 +164,12 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
         <ColDescribedCell layout={layout} value={sub.colDescribed} bold />
         {isVisible("assessed") && (
           <td className={flexTdClasses}>
-            <AssessedBar percent={sub.percentAssessed} count={sub.assessed} fontWeight={subWeight} />
+            <AssessedBar percent={sub.percentAssessed} count={sub.assessed} fontWeight={subWeight} neutral={sscMode} />
           </td>
         )}
         {isVisible("outdated") && (
           <td className={flexTdClasses}>
-            {sub.assessed > 0 ? <OutdatedBar percent={sub.percentOutdated} count={sub.outdated} fontWeight={subWeight} /> : <Dash />}
+            {sub.assessed > 0 ? <OutdatedBar percent={sub.percentOutdated} count={sub.outdated} fontWeight={subWeight} neutral={sscMode} /> : <Dash />}
           </td>
         )}
         {isVisible("gbifUnassessed") && (
@@ -175,7 +191,7 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
       </tr>
       {/* The section's rows, its catch-all row (if it has one) last. An SSC
           section shows its groups once opened; Table 1a's always. */}
-      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} layout={layout} nav={nav} />)}
+      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} catchAll={row.group === section.catchAllId} layout={layout} nav={nav} />)}
     </>
   );
 }

@@ -23,11 +23,12 @@ const loadSscGroups = (scopeQs: string): Promise<FlatSection[]> =>
  * URL's layout, so a page load or browser back/forward that lands on either
  * restores it; the data here is just a fetch-once cache.
  */
-export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode }: {
+export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode, selectedSubgroups }: {
   table1aMode: boolean;
   sscMode: boolean;
   scope: SummaryScopeState;
   gbifRecordMode: GbifRecordMode;
+  selectedSubgroups: ReadonlySet<string>;
 }) {
   const table1a = useFetchOnce(table1aMode, scope, loadTable1a);
   const table1aData = useMemo(
@@ -44,15 +45,23 @@ export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode }:
   const active = table1aMode ? table1a : ssc;
   const allSections = table1aMode ? table1aData : sscData;
 
-  // SSC groups mode only: a free-text filter over the ~100 specialist group rows.
+  // SSC groups' picker only: a free-text filter over the ~100 specialist group rows.
   // Table 1a's handful of rows fit on one screen and need no filter, so the box
   // isn't offered there — and the query is cleared on leaving SSC mode so coming
   // back doesn't land on a mysteriously short table.
   const [groupFilter, setGroupFilter] = useState("");
-  // SSC view: each taxon's section is one row, its groups shown under it once
-  // its chevron (or the row) is clicked, as the home table's sub-groups are.
+  // The breadcrumb's picker of groups: each taxon's section is one row, its groups
+  // shown under it once its chevron (or the row) is clicked, as the home table's
+  // sub-groups are. The page itself shows every section open (FlatSections).
   // Keyed by section title.
   const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  // The section of the group being shown starts open, and opens when another is picked.
+  const currentSection = (sscMode && allSections?.find((s) => s.rows.some((r) => selectedSubgroups.has(r.group)))?.title) || null;
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (currentSection !== openedFor) {
+    setOpenedFor(currentSection);
+    if (currentSection) setOpenSections((prev) => new Set(prev).add(currentSection));
+  }
   useEffect(() => { if (!sscMode) setGroupFilter(""); }, [sscMode]);
 
   // Filtering here, before the render, means the section subtotals recompute
