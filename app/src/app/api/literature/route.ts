@@ -11,7 +11,7 @@ import {
 } from "@/lib/literature/timeline";
 import { sinceStamp } from "@/lib/literature/tab";
 import { withoutListed } from "@/lib/literature/merge";
-import { getSpeciesPapers, isComplete } from "@/lib/literature/papers";
+import { getSpeciesPapers } from "@/lib/literature/papers";
 import { parseSpeciesParams } from "@/lib/literature/species-params";
 import { apiError } from "@/lib/api-response";
 
@@ -112,9 +112,9 @@ export async function GET(request: NextRequest) {
         sources: pool.sources,
         cached,
       },
-      // A pool missing a source is kept ten minutes in memory (aggregate.ts);
+      // A pool missing a source is kept a minute in memory (aggregate.ts);
       // an hour at the edge would undo that.
-      isDegraded(pool) || (listed && !isComplete(listed)) || (species && !listed) ? undefined : { headers: CACHE_1H },
+      isDegraded(pool) || listed?.incomplete || (species && !listed) ? undefined : { headers: CACHE_1H },
     );
   } catch (error) {
     // Reported and answered without a cache header, so the next request asks again.

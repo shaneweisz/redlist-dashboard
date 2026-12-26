@@ -12,8 +12,8 @@ import WorksTable, { LINK, MUTED, Spinner } from "./WorksTable";
 /**
  * The Literature tab's second list: works that mention the species without
  * naming it in a title or abstract, and what the other sources hold. Closed
- * until asked for, as it takes up to seven sources several seconds, and most of
- * what it finds is a passing mention.
+ * until asked for where the first list has more than a few papers: it asks up to
+ * seven sources, and most of what it finds is a passing mention.
  */
 
 interface TimelineResponse {

@@ -102,10 +102,10 @@ Sign-in is OAuth through Supabase; `src/config/oauth-providers.ts` lists the pro
 
 ### The Literature tab
 
-- **Its papers are the ones the species list counts.** The sync's `literature-works.parquet` holds the ids behind each OpenAlex count, and the tab fetches those from OpenAlex. The headings count the list, which can differ from the species list: OpenAlex merges and removes records between syncs, and the search below adds some. "About these numbers" says how.
-- **A search for the name adds what the count lacks**: papers since the snapshot, and older ones it missed. The search uses the name and its gender variants, not synonyms, and can't tell homonyms apart as the count does.
+- **Its papers are the ones the species list counts.** The sync's `literature-works.parquet` holds the ids behind each OpenAlex count, and the tab fetches those from OpenAlex. The headings count the list, which can differ from the species list: OpenAlex merges and removes records between syncs, and the search below adds some.
+- **A search for the name adds what the count lacks**: papers since the snapshot, and older ones it missed. The search uses the name and its gender variants, not synonyms, and can't tell homonyms apart as the count does. A name of one word repeated (*Tor tor*, *Bison bison*) must be written that way, as in the count: OpenAlex ignores case and punctuation, and "tor-tor" is also a Batak dance.
 - **At most the newest 100 counted papers are listed**, the most ids OpenAlex takes in one request; about 6,000 assessed species have more.
-- **Everything else is a second list, closed until opened**: works that mention the species only in their full text, often in passing, and the other sources. Mixed into one list of the newest matches, those pushed out the papers about the species.
+- **Everything else is a second list, closed until opened where the first has over five papers**: works that mention the species only in their full text, often in passing, and the other sources. Mixed into one list of the newest matches, those pushed out the papers about the species.
 
 ### How a species' match is shown
 

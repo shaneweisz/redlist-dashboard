@@ -10,7 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-response";
 import { CACHE_1H } from "@/lib/cache-headers";
-import { getSpeciesPapers, isComplete } from "@/lib/literature/papers";
+import { getSpeciesPapers } from "@/lib/literature/papers";
 import { parseSpeciesParams } from "@/lib/literature/species-params";
 
 export async function GET(request: NextRequest) {
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (!species) return NextResponse.json({ error: "sis or col is required" }, { status: 400 });
   try {
     const papers = await getSpeciesPapers({ ...species, scientificName: name, assessmentId: p.get("assessmentId") });
-    return NextResponse.json(papers, isComplete(papers) ? { headers: CACHE_1H } : undefined);
+    return NextResponse.json(papers, papers.incomplete ? undefined : { headers: CACHE_1H });
   } catch (error) {
     return apiError("literature-papers", error, { message: "Literature search failed" });
   }

@@ -21,7 +21,7 @@ import { parseDate, toSortStamp } from "./normalize";
 import { SOURCE_TIMEOUT_MS } from "./sources/http";
 import { OPENALEX_WORK_FIELDS, searchPapers, toWork, type OpenAlexWork } from "./sources/openalex";
 import { redListSource } from "./sources/redlist";
-import type { LiteratureWork, SpeciesPaper, SpeciesPapers } from "./types";
+import type { LiteratureWork, SpeciesPapers } from "./types";
 
 export interface PapersQuery {
   scientificName: string;
@@ -32,14 +32,11 @@ export interface PapersQuery {
 }
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
-/** An answer with something missing is asked for again sooner, but not on every page turn. */
-const DEGRADED_TTL_MS = 5 * 60 * 1000;
+/** An answer with something missing is soon asked for again, but not on every page turn. */
+const INCOMPLETE_TTL_MS = 60 * 1000;
 const MAX_CACHE_ENTRIES = 300;
 /** Paging the tab's second list asks for these again each time, to leave them out of it. */
 const cache = new Map<string, { papers: SpeciesPapers; expiresAt: number }>();
-
-/** Everything asked for was read. Anything less mustn't be cached at the edge. */
-export const isComplete = (p: SpeciesPapers) => p.counted === "ok" && p.searched === "ok" && p.cited === "ok";
 
 export function clearPapersCache(): void {
   cache.clear();
@@ -50,10 +47,9 @@ export async function getSpeciesPapers(q: PapersQuery): Promise<SpeciesPapers> {
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.papers;
   const papers = await load(q);
-  // With neither list there is nothing worth keeping.
-  if (papers.counted !== "error" || papers.searched !== "error") {
+  if (papers.works.length > 0 || !papers.incomplete) {
     cache.delete(key);
-    cache.set(key, { papers, expiresAt: Date.now() + (isComplete(papers) ? CACHE_TTL_MS : DEGRADED_TTL_MS) });
+    cache.set(key, { papers, expiresAt: Date.now() + (papers.incomplete ? INCOMPLETE_TTL_MS : CACHE_TTL_MS) });
     if (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
   }
   return papers;
@@ -82,31 +78,25 @@ async function load({ scientificName, sisTaxonId, colId, assessmentId }: PapersQ
 
   // A merged paper keeps the key of its first record, so the counted works go first.
   const countedByKey = new Map(foldPapers(counted?.works ?? []).map((w) => [w.key, w]));
-  const undated = counted?.undated ?? new Set<string>();
-  const works: SpeciesPaper[] = dedupeWorks([
+  const works = dedupeWorks([
     // A counted paper keeps the count's date, whatever the search's copy says.
     foldPapers([...countedByKey.values(), ...found]).map((w) => ({ ...w, ...dateOf(countedByKey.get(w.key) ?? w) })),
     cited?.works ?? [],
   ])
     // What the assessment cites and neither list holds.
-    .filter((w) => w.sources.some((s) => s.id !== "redlist"))
-    .map((w) => ({ ...w, counted: countedByKey.has(w.key), datedSinceCount: undated.has(w.key) }));
+    .filter((w) => w.sources.some((s) => s.id !== "redlist"));
 
-  const searchCutOff = searched !== null && searched.total > searched.works.length;
   return {
     works,
-    truncated: counted ? counted.truncated : searchCutOff,
-    searchCutOff,
-    counted: !counted ? "error" : counted.partial ? "partial" : "ok",
-    searched: searched ? "ok" : "error",
-    cited: cited && cited.status !== "ok" ? "error" : "ok",
+    more: (counted?.truncated ?? false) || (searched?.cutOff ?? false),
+    incomplete: !counted || counted.partial || !searched || (cited !== null && cited.status !== "ok"),
   };
 }
 
 /** The newest works the sync counted for the species, as OpenAlex has them now. */
 async function countedWorks(
   species: { sisTaxonId?: number; colId?: string }, signal: AbortSignal,
-): Promise<{ works: LiteratureWork[]; truncated: boolean; partial: boolean; undated: Set<string> }> {
+): Promise<{ works: LiteratureWork[]; truncated: boolean; partial: boolean }> {
   const { dated } = await getLiteratureWorks({ ...species, limit: MAX_WORKS_PER_REQUEST + 1 }).catch((error) => {
     reportDegraded("literature-papers", error);
     throw error;
@@ -114,7 +104,6 @@ async function countedWorks(
   const listed = dated.slice(0, MAX_WORKS_PER_REQUEST);
   const records = await currentRecords<OpenAlexWork>(listed.map((d) => d.work), OPENALEX_WORK_FIELDS, signal);
   const works: LiteratureWork[] = [];
-  const undated = new Set<string>(), withDate = new Set<string>();
   for (const { work, date } of listed) {
     const record = records.get(work.toString());
     const now = record ? toWork(record) : null;
@@ -122,12 +111,9 @@ async function countedWorks(
     // The count's date, a paper's earliest, so a paper falls on the same side
     // of the assessment here as in the count.
     const parsed = parseDate(date);
-    (parsed ? withDate : undated).add(now.key);
     works.push(parsed
       ? { ...now, date: parsed.date, datePrecision: parsed.precision, year: parsed.year, sortStamp: toSortStamp(parsed.date, parsed.precision) }
       : now);
   }
-  // An undated record since merged into a dated one was that paper's copy.
-  for (const key of withDate) undated.delete(key);
-  return { works, undated, truncated: dated.length > listed.length, partial: listed.some((d) => !records.has(d.work.toString())) };
+  return { works, truncated: dated.length > listed.length, partial: listed.some((d) => !records.has(d.work.toString())) };
 }

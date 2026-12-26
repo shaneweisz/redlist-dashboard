@@ -49,6 +49,7 @@ interface OpenAlexResponse {
  */
 export function reconstructAbstract(
   invertedIndex: Record<string, number[]> | null | undefined,
+  maxChars?: number,
 ): string | null {
   if (!invertedIndex) return null;
   const words: [number, string][] = [];
@@ -57,7 +58,7 @@ export function reconstructAbstract(
   }
   if (words.length === 0) return null;
   words.sort((a, b) => a[0] - b[0]);
-  return cleanAbstract(words.map(([, word]) => word).join(" "));
+  return cleanAbstract(words.map(([, word]) => word).join(" "), maxChars);
 }
 
 /** The fields toWork reads: a full record is many times the size. */
@@ -67,22 +68,35 @@ export const OPENALEX_WORK_FIELDS =
 /** `"a"|"b"`: exact phrases, OR'd. The characters OpenAlex's filter syntax uses can't be part of a name. */
 const phrases = (names: string[]) => names.map((n) => `"${n.replace(/["|,]/g, " ").trim()}"`).join("|");
 
-async function search(filters: string[], limit: number, signal: AbortSignal): Promise<{ works: LiteratureWork[]; total: number }> {
+async function search(filters: string[], limit: number, signal: AbortSignal): Promise<{ records: OpenAlexWork[]; works: LiteratureWork[]; total: number }> {
   const data = await fetchJson<OpenAlexResponse>(
     `https://api.openalex.org/works?filter=${encodeURIComponent(filters.join(","))}` +
       `&sort=publication_date:desc&per_page=${Math.max(1, limit)}&select=${OPENALEX_WORK_FIELDS}&mailto=${CONTACT_EMAIL}`,
     { signal, retryBusy: true },
   );
-  const works = (data.results ?? []).map(toWork).filter((w): w is LiteratureWork => w !== null);
-  return { works, total: data.meta?.count ?? works.length };
+  const records = data.results ?? [];
+  const works = records.map(toWork).filter((w): w is LiteratureWork => w !== null);
+  return { records, works, total: data.meta?.count ?? works.length };
 }
 
-/** The newest papers naming the species in their title or abstract, as the monthly count defines a paper. */
-export function searchPapers(names: string[], limit: number, signal: AbortSignal) {
-  return search(
+/**
+ * The newest papers naming the species in their title or abstract, as the
+ * monthly count defines a paper.
+ *
+ * OpenAlex ignores case and punctuation, so a name that is one word repeated
+ * (Tor tor, Bison bison) also finds "tari tor-tor" and "European bison. Bison
+ * were…": these must have it as written, as the count does.
+ */
+export async function searchPapers(names: string[], limit: number, signal: AbortSignal): Promise<{ works: LiteratureWork[]; cutOff: boolean }> {
+  const { records, works, total } = await search(
     [`title_and_abstract.search:${phrases(names)}`, `type:${OPENALEX_LITERATURE_TYPES.join("|")}`, "is_retracted:false"],
     limit, signal,
   );
+  const cutOff = total > records.length;
+  const [genus, epithet] = names[0].split(" ");
+  if (genus.toLowerCase() !== epithet) return { works, cutOff };
+  const written = records.filter((r) => `${cleanAbstract(r.title, Infinity)} ${reconstructAbstract(r.abstract_inverted_index, Infinity)}`.includes(names[0]));
+  return { works: written.map(toWork).filter((w): w is LiteratureWork => w !== null), cutOff };
 }
 
 export const openAlexSource: SourceAdapter = {

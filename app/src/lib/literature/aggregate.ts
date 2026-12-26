@@ -43,8 +43,8 @@ export const DEFAULT_PER_SOURCE_LIMIT = 50;
 
 /** Literature accrues slowly; a long TTL is both cheap and polite. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-/** When a source failed or was throttled, retry sooner. */
-const DEGRADED_TTL_MS = 10 * 60 * 1000;
+/** When a source failed or was throttled, retry soon, but not on every page turn. */
+const DEGRADED_TTL_MS = 60 * 1000;
 /** Bound the cache so a long-lived instance can't grow without limit. */
 const MAX_CACHE_ENTRIES = 300;
 

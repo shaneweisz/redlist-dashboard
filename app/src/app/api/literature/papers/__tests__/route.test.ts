@@ -6,7 +6,7 @@ vi.mock("@/lib/literature/papers", async (original) => ({ ...(await original<obj
 
 const { GET } = await import("../route");
 const call = (qs: string) => GET(new NextRequest(`http://localhost/api/literature/papers?${qs}`));
-const ok = { works: [], truncated: false, counted: "ok", searched: "ok", cited: "ok" };
+const ok = { works: [], more: false, incomplete: false };
 
 describe("/api/literature/papers", () => {
   it("asks for an assessed species by sis, or an unassessed one by col", async () => {
@@ -20,7 +20,7 @@ describe("/api/literature/papers", () => {
   it("is cached at the edge only when nothing failed", async () => {
     getSpeciesPapers.mockResolvedValue(ok);
     expect((await call("name=A%20b&sis=1")).headers.get("Cache-Control")).toContain("s-maxage");
-    getSpeciesPapers.mockResolvedValue({ ...ok, searched: "error" });
+    getSpeciesPapers.mockResolvedValue({ ...ok, incomplete: true });
     expect((await call("name=A%20b&sis=1")).headers.get("Cache-Control")).toBeNull();
   });
 

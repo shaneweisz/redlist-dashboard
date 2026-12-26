@@ -255,7 +255,7 @@ describe("GET /api/literature", () => {
   });
 
   it("leaves the edge cache header off a timeline a source failed to contribute to", async () => {
-    // The pool is kept ten minutes in memory when degraded; an hour at the edge
+    // The pool is kept a minute in memory when degraded; an hour at the edge
     // would serve the gap to everyone long after the source recovered.
     stubSources({ openAlexStatus: 500 });
     const response = await GET(
@@ -272,7 +272,7 @@ describe("GET /api/literature", () => {
         key: "listed", title: "Panthera leo paper 2024", doi: "10.1234/w0", year: 2024, date: "2024-06-01",
         datePrecision: "day", sortStamp: "2024-06-01", type: "article", sources: [{ id: "openalex", label: "OpenAlex", url: null }],
       }],
-      truncated: false, counted: "ok", searched: "ok", cited: "ok",
+      more: false, incomplete: false,
     });
     const { body } = await get("scientificName=Panthera%20leo&sis=15951");
     expect(body.total).toBe(11);

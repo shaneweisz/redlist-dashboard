@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { filterWorks, groupWorks, sortWorks, type PapersSummary, type WorkSort } from "@/lib/literature/tab";
-import type { SpeciesPaper } from "@/lib/literature/types";
+import { filterWorks, groupWorks, sortWorks, type WorkSort } from "@/lib/literature/tab";
+import type { LiteratureWork } from "@/lib/literature/types";
 import WorksTable, { MUTED } from "./WorksTable";
 
 /** The papers naming the species, in groups either side of its assessment. */
@@ -13,23 +13,21 @@ const FIRST = 20;
 /** Of the papers before the assessment, when there are newer above them. */
 const FIRST_BEFORE = 5;
 
-export default function PapersList({ works, since, assessmentDate, summary }: {
-  works: SpeciesPaper[]; since: string | null; assessmentDate: string | null; summary: PapersSummary;
+export default function PapersList({ works, more, since, assessmentDate }: {
+  works: LiteratureWork[];
+  /** There are more, all older. */
+  more: boolean;
+  since: string | null; assessmentDate: string | null;
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<WorkSort>("newest");
   const { works: matching, inAbstract, filtering } = filterWorks(works, query);
-  const groups = groupWorks(sortWorks(matching, sort), since).map(({ id, works: group }, i, all) => {
-    const inAll = summary.groups[id];
-    const listed = group.length.toLocaleString();
-    return {
-      id, works: group,
-      count: filtering ? listed
-        : inAll > group.length ? `${listed} of ${inAll.toLocaleString()}`
-          : listed + (summary.openEnded === id ? "+" : ""),
-      limit: filtering ? Infinity : id === "before" && all[0].id === "since" ? FIRST_BEFORE : FIRST,
-    };
-  });
+  const groups = groupWorks(sortWorks(matching, sort), since).map(({ id, works: group }, i, all) => ({
+    id, works: group,
+    // The papers not listed belong to the oldest group.
+    count: `${group.length}${more && !filtering && id !== "undated" && !all.slice(i + 1).some((g) => g.id === "before") ? "+" : ""}`,
+    limit: filtering ? Infinity : id === "before" && all[0].id === "since" ? FIRST_BEFORE : FIRST,
+  }));
   return (
     <>
       {works.length >= FILTER_FROM && (
