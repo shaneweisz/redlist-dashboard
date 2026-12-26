@@ -10,6 +10,7 @@
 import {
   cleanAbstract,
   cleanText,
+  cleanTitle,
   formatAuthors,
   mapWorkType,
   normalizeDoi,
@@ -47,14 +48,27 @@ interface ZenodoResponse {
  */
 const MAX_PAGE_SIZE = 25;
 
+/**
+ * Not works: the figures of a paper are each a record of their own ("FIGURE 7
+ * in Garra jiulongi, a new labeonine species…", five of the 25 newest for Tor
+ * tor), and so are datasets, a paper's supplementary videos, software and
+ * models. Leaving them out is what OpenAlex's `type:!dataset` does for it, and
+ * keeps the page for publications (taxonomic treatments included),
+ * presentations and posters.
+ */
+const WORKS_ONLY = "NOT resource_type.type:(image OR dataset OR video OR software OR model)";
+
 export const zenodoSource: SourceAdapter = {
   id: "zenodo",
   label: "Zenodo",
   homepage: "https://zenodo.org",
+  // Answers in under 3 s as a rule, but some answers took 19 to 51 s, and at
+  // the 8 s default it was cut off for three species of six.
+  timeoutMs: 20_000,
 
   async fetch({ nameVariants, limit, signal }: SourceQuery): Promise<SourceResult> {
     const url =
-      `https://zenodo.org/api/records?q=${encodeURIComponent(quotedOrQuery(nameVariants))}` +
+      `https://zenodo.org/api/records?q=${encodeURIComponent(`(${quotedOrQuery(nameVariants)}) AND ${WORKS_ONLY}`)}` +
       `&size=${Math.max(1, Math.min(limit, MAX_PAGE_SIZE))}&sort=newest`;
 
     try {
@@ -71,7 +85,7 @@ export const zenodoSource: SourceAdapter = {
 
 function toWork(raw: ZenodoRecord): LiteratureWork | null {
   const meta = raw.metadata;
-  const title = cleanText(meta?.title);
+  const title = cleanTitle(meta?.title);
   if (!title) return null;
 
   const doi = normalizeDoi(raw.doi);
