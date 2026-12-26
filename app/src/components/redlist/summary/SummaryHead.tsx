@@ -59,7 +59,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </div>
         </th>
         {isVisible("described") && (
-          <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
+          <th data-col="described" className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
             <span className="inline-flex items-center gap-1">
               Described
               <DescribedSourceInfoIcon describedSource={described.describedSource} setDescribedSource={described.chooseDescribedSource}
@@ -68,7 +68,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </th>
         )}
         {isVisible("colDescribed") && (
-          <th className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
+          <th data-col="colDescribed" className={numericThClasses}>{COLUMN_LABELS.colDescribed}</th>
         )}
         {isVisible("assessed") && (
           <th data-col="assessed" className={scopeStyleColumns && !realmBars ? `${wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses} whitespace-nowrap ${compactOutdated ? "lg:whitespace-normal" : ""} min-w-[80px]` : centeredThClasses}>
@@ -86,7 +86,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </th>
         )}
         {isVisible("outdated") && (
-          <th className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
+          <th data-col="outdated" className={compactOutdated ? numericThNoDividerClasses : wideOutdated ? centeredThClasses.replace(" w-0", " w-1/2") : centeredThClasses}>
             {/* Every view carries the same header: a column that means the same
                 thing shouldn't be named two ways depending on which view you
                 reached it from. The qualifier is lighter than the label, so the
@@ -101,16 +101,16 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
         )}
 
         {isVisible("gbifUnassessed") && (
-          <th className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
+          <th data-col="gbifUnassessed" className={centeredThClasses}>{COLUMN_LABELS.gbifUnassessed}</th>
         )}
         {isVisible("colNe") && (
-          <th className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
+          <th data-col="colNe" className={centeredThClasses}>{COLUMN_LABELS.colNe}</th>
         )}
         {isVisible("totalGbifObs") && (
-          <th className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
+          <th data-col="totalGbifObs" className={numericThClasses}>{COLUMN_LABELS.totalGbifObs}</th>
         )}
         {isVisible("breakdown") && (
-          <th className={flexThClasses}>
+          <th data-col="breakdown" className={flexThClasses}>
             <span>{COLUMN_LABELS.breakdown}</span>
             <div className="flex items-center gap-1.5 mt-1 font-normal normal-case">
               {BAR_CATEGORIES.map((cat) => (

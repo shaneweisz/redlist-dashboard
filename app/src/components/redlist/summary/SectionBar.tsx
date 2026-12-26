@@ -1,19 +1,20 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import TaxaIcon from "@/components/TaxaIcon";
 import type { FlatSectionsState } from "@/hooks/summary/useFlatSections";
 import type { SectionNavState } from "@/hooks/summary/useSectionNav";
 import { SSC_SECTIONS } from "@/lib/summary/ssc";
 import { findNode } from "@/lib/taxonomy-utils";
+import { ColumnLinks } from "./ColumnLinks";
 import { GroupFilter } from "./GroupFilter";
 
 /**
  * Above the Specialist Groups, and in view as they scroll: a link to each
  * taxon's groups, the one being read marked, and the filter by name (on a phone,
- * above them and not kept in view). A taxon
- * the filter leaves nothing of keeps its place, off.
+ * above them and not kept in view, with the columns' names below instead). A
+ * taxon the filter leaves nothing of keeps its place, off.
  */
-export function SectionBar({ flat, sections }: { flat: FlatSectionsState; sections: SectionNavState }) {
-  const { active, barRef, goTo, heights, toStart } = sections;
+export function SectionBar({ flat, sections, boxRef }: { flat: FlatSectionsState; sections: SectionNavState; boxRef: RefObject<HTMLDivElement | null> }) {
+  const { active, barRef, fits, goTo, heights, toStart } = sections;
   const nav = useRef<HTMLElement>(null);
   const shown = new Set(flat.sections?.map((s) => s.title));
 
@@ -45,6 +46,7 @@ export function SectionBar({ flat, sections }: { flat: FlatSectionsState; sectio
       </nav>
       {/* After the render: the matches decide how far there is to go back. */}
       <GroupFilter flat={flat} className="max-sm:hidden w-40" onFiltered={() => requestAnimationFrame(toStart)} />
+      {!fits && <ColumnLinks boxRef={boxRef} />}
     </div>
     </>
   );

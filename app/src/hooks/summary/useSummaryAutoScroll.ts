@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useMoreToTheRight } from "@/hooks/useMoreToTheRight";
 import type { LayoutMode } from "@/hooks/useFilterParams";
+import { columnLeft } from "@/lib/summary/columnScroll";
+import type { ColumnId } from "@/lib/summary/types";
 
 /**
  * The table's scroll box: on a phone it starts scrolled to the Assessed
@@ -17,6 +19,9 @@ export function useSummaryAutoScroll({ rowsIn, flatLoading, layoutMode }: {
   // Where the scroll was last put, to tell it from where the reader has put it since.
   const placedAtRef = useRef(0);
 
+  // The column to start at in place of Assessed: the one a group was opened from, going back.
+  const startAt = useRef<{ col: ColumnId; layoutMode: LayoutMode } | null>(null);
+
   // On a phone, scroll the table's horizontal overflow past # Described to
   // show the Assessed column. Wider than that, the table only overflows when a
   // deep drill-down's indented names widen the first column, and it is left
@@ -29,13 +34,17 @@ export function useSummaryAutoScroll({ rowsIn, flatLoading, layoutMode }: {
     // is narrower than it, as in the SSC view). Found by its mark, not as the
     // third column: the Country view's table has no # Described, and skipping
     // its second column hid Assessed.
-    const nameTh = el.querySelector('thead th:nth-child(1)') as HTMLElement | null;
-    const assessedTh = el.querySelector('thead th[data-col="assessed"]') as HTMLElement | null;
-    if (nameTh && assessedTh) {
-      el.scrollLeft = Math.max(0, assessedTh.offsetLeft - nameTh.offsetWidth);
+    const col = startAt.current?.layoutMode === layoutMode ? startAt.current.col : "assessed";
+    const left = columnLeft(el, col) ?? columnLeft(el, "assessed");
+    if (left != null) {
+      el.scrollLeft = left;
       placedAtRef.current = el.scrollLeft;
     }
-  }, []);
+  }, [layoutMode]);
+  const startAtColumn = useCallback((col: ColumnId | null) => {
+    startAt.current = col && { col, layoutMode };
+    if (scrollRef.current) autoScroll(scrollRef.current);
+  }, [layoutMode, autoScroll]);
 
   const scrollBoxRef = useCallback((el: HTMLDivElement | null) => {
     scrollRef.current = el;
@@ -67,5 +76,5 @@ export function useSummaryAutoScroll({ rowsIn, flatLoading, layoutMode }: {
     if (el && !flatLoading) requestAnimationFrame(() => autoScroll(el));
   }, [flatLoading, layoutMode, autoScroll]);
 
-  return { scrollBoxRef, rightFade };
+  return { scrollBoxRef, rightFade, startAtColumn };
 }

@@ -109,7 +109,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   const { table1aMode, sscMode, countryMode, realmMode, flatMode, countryGridCols, countryTableSmall } = form;
   const { menuRef, menuButtonRef, ...columns } = useSummaryColumns(form.scopeStyleColumns);
   const flat = useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode, selectedSubgroups });
-  const { scrollBoxRef, rightFade } = useSummaryAutoScroll({ rowsIn: taxa, flatLoading: flat.loading, layoutMode });
+  const { scrollBoxRef, rightFade, startAtColumn } = useSummaryAutoScroll({ rowsIn: taxa, flatLoading: flat.loading, layoutMode });
   // The Specialist Groups' own page, not the breadcrumb's picker of them: every
   // section open on one long page, with links to them.
   const sscPage = sscMode && !fullTable;
@@ -119,7 +119,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     const done = scrollBoxRef(el);
     return () => { boxRef.current = null; done?.(); };
   }, [scrollBoxRef]);
-  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef, sections: flat.sections, filterGroups: flat.filterGroups });
+  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef, sections: flat.sections, filterGroups: flat.filterGroups, startAtColumn });
   const stuck = sscPage && sectionNav.fits;
 
   // Only the very first load (no data at all yet, in any mode) blanks the
@@ -241,7 +241,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             Country mode already gets its gap from the real grid box's own
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} />}
+        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} />}
         <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={{ ...rightFade, ...(sscPage ? { "--ssc-stuck": `${sectionNav.offset + (stuck ? 44 : 8)}px` } : {}) } as React.CSSProperties}>
           {/* Country view's table is a column beside the map: a deep
               sub-group's long name ("Eulipotyphla (Hedgehogs, Shrews and

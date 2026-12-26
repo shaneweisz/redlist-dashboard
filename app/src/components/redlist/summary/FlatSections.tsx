@@ -32,7 +32,7 @@ function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFl
           // onNavigateToSubgroup clears the layout atomically as part of the
           // same history push — don't also clear it here, or the navigation
           // splits into two separate back-button steps.
-          if (layout.sscPage) rememberPlace(groupFilter);
+          if (layout.sscPage) rememberPlace(groupFilter, e.currentTarget.closest<HTMLElement>("[data-summary-table]"));
           nav.onNavigateToSubgroup?.(row.parentTaxon ?? "mammals", row.group);
           return;
         }
