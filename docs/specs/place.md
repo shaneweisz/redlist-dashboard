@@ -252,25 +252,28 @@ Source checklist card.
   there are few records. Coordinates typed in the box set a 10 km circle there.
 - "Use my location": a 10 km circle at the reader's position. If the browser
   refuses or cannot say, the card shows why and no place is set.
-- "Pick on a map": opens the Place view (R11).
+- "Pick on a map": opens the map dialog, below.
 
 **With a place set:**
 
-- The search box, showing the place's name until another is typed. A result
-  picked there replaces the place, with no clearing first.
+- The search box, still saying it is a search. A result picked there replaces the
+  place, with no clearing first. *Why the place's name is not in the box:* it
+  read as the place's label, and that another could be typed was missed.
+- The place's name.
 - "Clear", which removes the place.
 - A small, still map of the circle or boundary, credited "© OpenStreetMap", once
-  the shape is known. Pressing it opens the Place view on the place. A site
-  across the date line has none.
-- For a circle, the radii of R1.
-- "Map": opens the Place view on the place. "Checklist": opens `/checklist` for
-  the place, under its name, once a protected area's boundary has loaded.
+  the shape is known, marked "Edit". Pressing it opens the map dialog on the
+  place. A site across the date line has none, and has
+  "Pick on a map" instead.
+- For a circle, the radii of R1, as a switch.
 - No counts: how many species are recorded there is the header's and the list's
   to say (R15, R7).
 
-"Pick on a map", "Map" and pressing the small map are under Species Assessed
-only: the Place view is a landing page, and those are always of assessed
-species.
+**The map dialog** is the Place view's map and panel (R11) over the dashboard,
+the whole screen on a phone. Its button, worded as there, makes the pick the
+place; the view, the taxon and every other filter stay. Nothing changes until
+then; ×, Escape or a press outside leaves the place as it was. *Why not the Place
+view itself:* it is a landing page, so going there drops the filters set so far.
 
 **The card's ⓘ** says how records are counted (R17), then what the answer
 covers:
@@ -305,48 +308,49 @@ has no species list, category scope or per-species records: the dashboard it
 opens has those.
 
 **It opens as a search, not a map**, unless it opens on a place: the search
-(R19), "Use my location" and "Pick on a map". A protected area found here opens
-its species at once: the name was the choice. Anything else picked, or "Pick on
-a map", opens the map.
+(R19), "Use my location" and "Pick on a map". Anything picked, or "Pick on a
+map", opens the map. *Why a protected area found by name does too:* many share a
+name, and its boundary shows it is the one meant before its species are opened.
 
 Above them one line says what a place's species are: "Find the species with GBIF
 records in a place". Under them are three examples, links to one of each thing a
-place can be: a protected area, a circle around a town, and a place with filters
-on it. There are no filters to set here: they are on the page a place opens. On
-a desktop each is a card with the place on a small map; on a phone, a chip. They
-are hidden while something is typed.
+place can be: a protected area, a circle around a building, and a place with filters
+on it. There are no filters to set here: they are on the page a place opens. Each
+is a card with the place on a small map: three across, or on a phone one under
+another with the map at the side, and the maps' credit once under the three. They are hidden while something is typed.
 
 **With the map open**, a panel beside it (above it on a narrow screen) holds the
-search and what is picked, with one button that opens it. At first nothing is
-picked, and the panel says to search or click.
+search and what is picked, with one button that opens it. On a narrow screen the
+button, and a circle's radii above it, are under the map and stay in view. At first nothing is picked, and the
+panel says to search, paste coordinates or click.
 
 | Picked by | Picks | The panel shows | The button |
 |---|---|---|---|
-| A protected area's name, or its row under "Protected areas at this point" | the whole site, framed, its boundary drawn | its name, and "Species with GBIF records inside its boundary." | "Open species recorded here" |
-| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or "Circle around a point", its coordinates and elevation, and the radii | "Open species within N km" |
+| A protected area's name, or its row under "Or use a protected area here" | the whole site, framed, its boundary drawn | its name | "Show species recorded here" |
+| A click on the map, a place's name, coordinates, or the reader's location | a circle around the point, drawn at once | the point's name or its coordinates, and the radii | "Show species recorded within N km" |
 
 - **The circle's radius** can also be set by dragging its edge, which snaps to
   the radii of R1. The radius chosen stays for the next point. A place found by
   name widens it to cover the place, and never narrows it.
-- **"Protected areas at this point"** lists each site the circle's centre is in,
+- **"Or use a protected area here"** lists each site the circle's centre is in,
   once, however many of the site's parcels it is in. Pointing at a row draws its
   boundary.
 - A click where the circle would be too small to see frames it.
 - A click that takes the place of a picked site leaves "Back to *name*", which
   picks it again. "Clear" unpicks. A newer pick drops one still loading.
-- The basemaps and overlays (protected areas, habitat, forest loss, ecoregions,
-  sampling effort) are the species map's. With an overlay on, a click also opens
-  its callout at the point.
+- The basemaps are the species map's. Of its overlays there is one, a switch on
+  the map: protected areas. *Why not the others:* they are for judging records;
+  here a place is only being picked, and areas are what can be.
 
 **Opening a pick** goes to All Species, Species Assessed, in the place (R15),
 with no other filter, in one history entry. The place is kept in the view's own
 address (`layout=place&place=`), so Back returns to the map with it picked and
-framed. The basemap and overlays start again.
+framed. The basemap and the switch start again.
 
-**Opened on a place** (from the card, the breadcrumb, the panel of R8, or a link
+**Opened on a place** (from the breadcrumb's "Place", the panel of R8, or a link
 with `layout=place&place=`), the map frames and draws it. GBIF is not asked for
 its species until they are opened. Opening the Place view from a taxon's page,
-with a place or without ("Pick on a map"), drops the taxon and every other
+with a place or without, drops the taxon and every other
 filter.
 
 ### R12. What keeps and what clears the place
@@ -407,8 +411,9 @@ neither set.
 **In a place:**
 
 - **Breadcrumb:** "Place / *name* × / *taxon*", with All species as a taxon like
-  any other. "Place" and the name open the Place view on the place; × leaves it:
-  the same taxon, everywhere. There is no Place chip.
+  any other. "Place" opens the Place view on the place. The name opens the map
+  dialog (R10), which changes the place and keeps the rest. × leaves it: the same
+  taxon, everywhere. There is no Place chip.
 - **Header:** the title is the place. The taxon is the line under it: "Mammals
   with GBIF records here · 7,742 species across all taxa". The total is "more
   than 10,000" at GBIF's limit, and left off for All species, whose counts are
@@ -477,14 +482,15 @@ two services at once, each under its own heading, which says what picking gives:
 | Heading | Service | Finds | Picking gives |
 |---|---|---|---|
 | "Protected areas · the whole boundary" | WDPA | sites by name | the site |
-| "Places · species recorded within a distance of the point" | Photon | towns, addresses and other named places | a circle, even for a park |
+| "Places · a circle around the point" | Photon | towns, addresses and other named places | a circle, even for a park |
 
 - **It searches as the reader types**, 0.4 seconds after the last key, from two
   characters (three for protected areas). Enter takes the first result or, with
   none, asks again. Down and Up move through the results. Coordinates are taken
   as a point, on Enter.
 - **Each service speaks for itself**: searching, nothing found, or could not be
-  reached (12 seconds with no answer counts). One being down leaves the other
+  reached (12 seconds with no answer counts). It then offers
+  "Try again", which asks that service alone. One being down leaves the other
   working.
 - A park listed under Protected areas is not listed again as a place, and places
   that read the same are listed once.

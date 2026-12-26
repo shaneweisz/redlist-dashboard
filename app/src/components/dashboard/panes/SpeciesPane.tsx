@@ -98,7 +98,7 @@ export function RailFilterPills() {
  *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
-  const { selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
+  const { error, selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
   // GBIF's limit on a place's species was reached: the count is of those it listed (place.md, R7).
   const leftOut = placeState.answer?.minRecords ?? null;
   // A page or the crediting failed: the list is short of what GBIF has, and the next ask may not be.
@@ -108,6 +108,9 @@ export function SpeciesPaneHeader() {
       <h2 data-species-count className="flex items-baseline gap-1.5 whitespace-nowrap text-zinc-900 dark:text-zinc-100">
         {(speciesLoading && totalFiltered === 0) || answerPending
           ? <><Spinner className="h-3.5 w-3.5 self-center" /><span className="text-sm font-semibold">Species</span></>
+          // Not loaded is not none: the notice under this says what happened.
+          : error && totalFiltered === 0
+          ? <span className="text-sm font-semibold">Species</span>
           : <><span className="text-base font-bold tabular-nums">{totalFiltered.toLocaleString()}</span><span className="text-sm font-semibold">species</span></>}
       </h2>
       {placeState.loading && (
@@ -157,6 +160,7 @@ export function SpeciesPaneBody() {
         <div role="alert" data-species-error className="rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-3 py-2 text-xs">
           <p className="font-medium">Failed to load {isNewAssessments ? "" : "Red List "}data</p>
           <p className="mt-0.5">{error}</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-1 font-medium underline">Try again</button>
         </div>
       )}
       {neTruncation && (

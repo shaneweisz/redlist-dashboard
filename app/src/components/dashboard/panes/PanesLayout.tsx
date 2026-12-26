@@ -1,5 +1,6 @@
 "use client";
 
+import { ListFailedPanel } from "@/components/dashboard/ListFailedPanel";
 import { PlaceFailedPanel } from "@/components/dashboard/PlaceFailedPanel";
 import { useRef } from "react";
 import { LuChartBar, LuChevronsLeft, LuChevronsRight, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
@@ -67,6 +68,7 @@ export function PanesLayout() {
   const {
     canNarrowCharts, chartsSheetOpen, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
     setChartsNarrow, setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered, placeState,
+    error, findSpecies, taxaFilteredSpeciesBase,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
   const chartsButton = useRef<HTMLButtonElement>(null);
@@ -131,7 +133,7 @@ export function PanesLayout() {
       rail: (
         <Rail data-species-rail label="Show the species list" onClick={() => setListFolded(false)}>
           <LuList className="w-4 h-4 shrink-0" aria-hidden />
-          <span className={`${RAIL_NAME} text-zinc-800 dark:text-zinc-200`}>{totalFiltered.toLocaleString()} species</span>
+          <span className={`${RAIL_NAME} text-zinc-800 dark:text-zinc-200`}>{error && totalFiltered === 0 ? "Species" : `${totalFiltered.toLocaleString()} species`}</span>
           <RailFilterPills />
         </Rail>
       ),
@@ -147,12 +149,15 @@ export function PanesLayout() {
   ];
   // A place that could not be loaded has no species to chart or list: what
   // failed and the ways on, under the bar that says where this is.
-  if (placeState.error) {
+  // The same where the species themselves could not be: but a species that is
+  // open stays, if its row is known without the list.
+  const listFailed = !!error && taxaFilteredSpeciesBase.length === 0 && !singleSpeciesPreview && !(speciesOpen && findSpecies(selectedSpeciesKey));
+  if (placeState.error || listFailed) {
     return (
       <div data-panes-layout className="fixed inset-0 z-30 flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
         <PanesBar />
         <div className="flex-1 min-h-0 overflow-y-auto">
-          <PlaceFailedPanel />
+          {placeState.error ? <PlaceFailedPanel /> : <ListFailedPanel />}
         </div>
       </div>
     );

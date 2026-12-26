@@ -83,7 +83,7 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
   /** Where its charts were scrolled to, for when it opens again. */
   scrollTopRef: RefObject<number>;
 }) {
-  const { clearFiltersKeepingTaxon, closeChartsSheet, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, answerPending, totalFiltered } = useDashboard();
+  const { clearFiltersKeepingTaxon, closeChartsSheet, error, filtersBeyondTaxon, previewOnTriage, searchFilter, speciesLoading, answerPending, totalFiltered } = useDashboard();
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -98,6 +98,8 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     // still open.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || (e.target as Element).closest?.("input, select, textarea")) return;
+      // Nor for the place's map, open over the sheet.
+      if (document.querySelector("dialog[open]")) return;
       if (!sheet.current?.querySelector("[aria-expanded=true]")) closeChartsSheet();
     };
     window.addEventListener("keydown", onKey, true);
@@ -117,7 +119,8 @@ export function ChartsSheet({ openerRef, scrollTopRef }: {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragFrom.current = e.clientY;
   };
-  const counting = (speciesLoading && totalFiltered === 0) || answerPending;
+  // No number while there is none to give: still loading, or the list failed to.
+  const counting = ((speciesLoading || !!error) && totalFiltered === 0) || answerPending;
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end text-zinc-900 dark:text-zinc-100">
       <div aria-hidden data-sheet-scrim onClick={closeChartsSheet} className="absolute inset-0 bg-zinc-950/40" />

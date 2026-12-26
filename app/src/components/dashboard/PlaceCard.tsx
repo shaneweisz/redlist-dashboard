@@ -3,15 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { LuLocateFixed, LuMap } from "react-icons/lu";
-import Link from "next/link";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { chartControlClass } from "@/components/redlist/chart-controls";
 import { Spinner } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { SKIP_PLACE } from "@/lib/dashboard/values";
-import { PlaceFinder, RadiusChips } from "@/components/mapping/PlaceFinder";
+import { PlaceMapDialog } from "@/components/dashboard/PlaceMapDialog";
+import { PlaceFinder, RadiusSwitch } from "@/components/mapping/PlaceFinder";
 import { placeOnMap } from "@/lib/mapping/place-on-map";
-import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterChecklistHref, placeFilterFromSearch } from "@/lib/checklist/from-place";
+import { PARK_BOUNDARY_OFFSET, areaFilter, placeFilterFromSearch } from "@/lib/checklist/from-place";
 import { protectedSite, type ProtectedAreaHit } from "@/lib/mapping/protected-area-search";
 import { protectedAreasCitation } from "@/lib/mapping/protected-areas";
 import { locate, locateFailureMessage, platformOf } from "@/lib/mapping/locate";
@@ -21,7 +21,6 @@ import { leftOutRecords, placeBreakdown } from "@/lib/place-summary";
 
 const PlaceSnippet = dynamic(() => import("./PlaceSnippet"), { ssr: false });
 
-const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zinc-200";
 
 /**
  * The Place filter (docs/specs/place.md, R10): the species GBIF has records of
@@ -32,7 +31,7 @@ const LINK = "underline decoration-dotted hover:text-zinc-700 dark:hover:text-zi
  */
 export function PlaceCard() {
   const {
-    assessmentScope, chartsLoading, filters, goToPlaceView, isNewAssessments, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
+    assessmentScope, chartsLoading, filters, matchesFilters, placeState, setFilter, taxaFilteredSpecies,
   } = useDashboard();
   const filter = filters.place;
   const { answer, loading } = placeState;
@@ -40,6 +39,7 @@ export function PlaceCard() {
   /** What the card is waiting on, or why the last ask came to nothing. */
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   /** The ask on its way: a newer one, or a place set meanwhile, drops it. */
   const pending = useRef(0);
   const setPlace = (next: PlaceFilter | null) => {
@@ -155,6 +155,19 @@ export function PlaceCard() {
     </span>
   );
 
+  /** What was on its way is dropped: it would land under the map being picked on. */
+  const openMap = () => { dropPending(); setMapOpen(true); };
+  // aria-expanded also tells the charts' sheet that Escape is the dialog's.
+  const mapButton = (
+    <button type="button" aria-haspopup="dialog" aria-expanded={mapOpen} onClick={openMap} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
+      <LuMap aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
+      Pick on a map
+    </button>
+  );
+  const mapDialog = mapOpen && (
+    <PlaceMapDialog key="map" place={filter} onClose={() => setMapOpen(false)} onApply={(next) => { setMapOpen(false); setPlace(next); }} />
+  );
+
   if (!filter) {
     return (
       <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
@@ -172,22 +185,16 @@ export function PlaceCard() {
             <LuLocateFixed aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
             Use my location
           </button>
-          {/* The map is a landing page, which is always of the species assessed. */}
-          {!isNewAssessments && (
-            <button type="button" onClick={goToPlaceView} className={`inline-flex items-center gap-1 ${chartControlClass(false, "")}`}>
-              <LuMap aria-hidden className="h-3 w-3 shrink-0 text-zinc-400" />
-              Pick on a map
-            </button>
-          )}
+          {mapButton}
           {busy && <Spinner className="h-3 w-3" />}
           {note && <span>{note}</span>}
         </div>
+        {mapDialog}
       </div>
     );
   }
 
   const { place, name } = filter;
-  const checklistHref = placeFilterChecklistHref(filter, answer?.wkt ?? null, answer?.siteName ?? null);
   return (
     <div data-place-card className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -202,10 +209,9 @@ export function PlaceCard() {
         </button>
       </div>
 
-      {/* The box names the place in force; a search from it picks another, with no clearing first. */}
+      {/* Always a search, not the place's name in the box: a pick replaces the place, with no clearing first. */}
       <PlaceFinder
         busy={busy}
-        current={placeLabel(place, name ?? answer?.siteName)}
         onSearch={dropPending}
         onCoordinates={(lat, lng) => setPlace({ place: circlePlace(lat, lng, NEARBY_RADIUS_DEFAULT), name: null })}
         onPickArea={(hit) => void pickArea(hit)}
@@ -215,12 +221,16 @@ export function PlaceCard() {
         <p className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">{busy && <Spinner className="h-3 w-3" />}{note}</p>
       )}
 
+      <p data-place-current className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{placeLabel(place, name ?? answer?.siteName)}</p>
+
       {onMap && (
-        <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={isNewAssessments ? undefined : goToPlaceView} />
+        <PlaceSnippet place={onMap} label={placeLabel(place, name ?? answer?.siteName)} onOpen={openMap} opened={mapOpen} />
       )}
+      {/* A site across the date line has no small map to press. */}
+      {answer && !onMap && <div className="flex">{mapButton}</div>}
 
       {place.kind === "circle" && (
-        <RadiusChips value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
+        <RadiusSwitch value={place.radiusKm} onChange={(km) => setFilter("place", { place: circlePlace(place.lat, place.lng, km), name })} />
       )}
 
       {(loading || !answer) && (
@@ -228,11 +238,7 @@ export function PlaceCard() {
           <Spinner className="h-3 w-3" /> {place.kind === "park" ? "Reading the boundary and GBIF’s records…" : "Reading GBIF’s records…"}
         </p>
       )}
-
-      <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500 dark:text-zinc-400">
-        {!isNewAssessments && <button type="button" onClick={goToPlaceView} className={LINK}>Map</button>}
-        {checklistHref && <Link href={checklistHref} className={LINK}>Checklist</Link>}
-      </p>
+      {mapDialog}
     </div>
   );
 }
