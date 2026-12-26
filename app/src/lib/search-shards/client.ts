@@ -7,7 +7,7 @@
  * lib/search-shards/rank.ts, the same code the server's tier-0 search runs.
  *
  * When no current name starts with the query, the search box asks a second set of shards,
- * the other names (searchOther): old names of assessed species, and species GBIF has no
+ * the other names (searchOther): old names, and species GBIF has no
  * records for. It asks /api/search only when this deployment has no shards (`next dev`
  * without a build) or one fails to load. `search`, for everything else (a species link,
  * the checklist), asks the route for whatever the first set can't answer.

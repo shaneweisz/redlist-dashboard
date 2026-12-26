@@ -85,6 +85,14 @@ describe("rankOther", () => {
   });
 });
 
+it("rankOther puts the species of that name before one it is an old name of", () => {
+  const rows = [
+    { ...row("faramea tenuifolia", "Faramea occidentalis", null, "sis-1"), matched_synonym: "Faramea tenuifolia" },
+    row("faramea tenuifolia", "Faramea tenuifolia", null, "wcvp-1"),
+  ];
+  expect(rankOther(rows, "faramea", 10).map((r) => r.species_key)).toEqual(["wcvp-1", "sis-1"]);
+});
+
 describe("foldName", () => {
   it("reads hyphens as spaces, and leaves out apostrophes, quotes and brackets", () => {
     expect(foldName("Northern Ground-hornbill")).toBe("northern ground hornbill");

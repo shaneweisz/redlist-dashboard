@@ -96,12 +96,16 @@ export interface ShardOtherRow extends SearchResult {
   n: string;
 }
 
-/** The other names that start with q: an exact match first, then alphabetical, each species once. */
+/**
+ * The other names that start with q: an exact match first, then alphabetical, a
+ * current name before the same old one, each species once.
+ */
 export function rankOther(rows: readonly ShardOtherRow[], q: string, limit: number): SearchResult[] {
   const seen = new Set<string>();
   return rows
     .filter((r) => r.n.startsWith(q))
-    .sort((x, y) => Number(y.n === q) - Number(x.n === q) || cmpStr(x.n, y.n) || cmpStr(x.species_key ?? "", y.species_key ?? ""))
+    .sort((x, y) => Number(y.n === q) - Number(x.n === q) || cmpStr(x.n, y.n) ||
+      Number(!!x.matched_synonym) - Number(!!y.matched_synonym) || cmpStr(x.species_key ?? "", y.species_key ?? ""))
     .filter((r) => !r.species_key || (!seen.has(r.species_key) && seen.add(r.species_key)))
     .slice(0, limit)
     .map(({ n: _n, ...result }) => result);

@@ -25,7 +25,7 @@ It helps answer questions like:
 
 **And also:**
 
-- **Search** by scientific name, common name or, for assessed species, an old name, or for a person or institution credited on assessments.
+- **Search** by scientific name, common name or synonym, or for a person or institution credited on assessments.
 - **Search the assessment text**, with phrases, `AND`, `OR`, `NOT` and wildcards (`quarr*`).
 - **Find species by place**: those with GBIF records around a point or inside a protected area ([spec](docs/specs/place.md)).
 - **See what else is threatened nearby**, from any point on a species' map.

@@ -55,36 +55,52 @@ export async function createSearchNames(conn: DuckDBConnection, uri = parquetUri
 
 /**
  * other_names: scientific names that lead to a species but are in no list's name index,
- * searched only when search_names has nothing. The old names of assessed species, and
- * the species awaiting assessment that GBIF has no records for; each by its epithet too,
- * where no current name starts with that (it would never be read). Needs search_names.
+ * searched only when search_names has nothing: old names, and the species awaiting
+ * assessment that GBIF has no records for. Needs search_names.
+ *
+ * To keep the files small, an awaiting species' old subspecies and varieties are left out,
+ * but for those whose species name nothing else has: CoL holds Polygonum cuspidatum, the
+ * Japanese knotweed, only as its varieties. The others are found by their
+ * epithet too, where no current name starts with that (it would never be read).
  */
 export async function createOtherNames(conn: DuckDBConnection, uri = parquetUri): Promise<void> {
   await conn.run(`
     CREATE OR REPLACE TEMP TABLE other_names AS
     WITH current AS (SELECT * FROM search_names WHERE name_kind = 0),
-    full_names AS (SELECT * FROM (
-      SELECT ${foldSql("s.synonym_name")} AS n, s.synonym_name AS matched_synonym, NULL AS row_key,
-             -- Not its counts, countries or assessment: a third of the files, and the species' page loads them.
-             c.id, c.assessed, c.scientific_name, c.common_name, c.taxon_group, c.category, c.class_name, c.order_name, c.family
-      FROM read_parquet('${uri("synonym-index.parquet")}') s
-      JOIN current c ON c.assessed AND c.id = s.sis_id
-      UNION ALL BY NAME
-      SELECT ${foldSql("scientific_name")} AS n, row_key, col_id, scientific_name, taxon_group,
-             class_name, order_name, family, 'NE' AS category, false AS assessed
+    old AS (
+      SELECT *, ${foldSql("synonym_name")} AS n, synonym_name AS matched_synonym
+      FROM read_parquet('${uri("synonym-index.parquet")}')
+    ),
+    binomials AS (SELECT n FROM old WHERE len(string_split(n, ' ')) = 2 UNION SELECT n FROM current),
+    awaiting AS (
+      SELECT row_key, col_id, scientific_name, taxon_group, class_name, order_name, family, 'NE' AS category, false AS assessed
       FROM read_parquet('${uri("species/**/*.parquet")}', hive_partitioning = true)
       WHERE described AND awaiting
+    ),
+    full_names AS (SELECT * FROM (
+      SELECT old.n, matched_synonym, NULL AS row_key, true AS by_epithet,
+             -- Not its counts, countries or assessment: a third of the files, and the species' page loads them.
+             c.id, c.assessed, c.scientific_name, c.common_name, c.taxon_group, c.category, c.class_name, c.order_name, c.family
+      FROM old JOIN current c ON c.assessed AND c.id = old.sis_id
+      UNION ALL BY NAME
+      SELECT old.n, matched_synonym, a.*, c.common_name, false AS by_epithet
+      FROM old JOIN awaiting a ON a.col_id = old.accepted_col_id
+      LEFT JOIN current c ON NOT c.assessed AND c.col_id = a.col_id
+      WHERE old.sis_id IS NULL AND (len(string_split(old.n, ' ')) = 2
+        OR array_to_string(string_split(old.n, ' ')[:2], ' ') NOT IN (FROM binomials))
+      UNION ALL BY NAME
+      SELECT *, ${foldSql("scientific_name")} AS n, true AS by_epithet FROM awaiting
     ) WHERE n NOT IN (SELECT n FROM current)),
-    epithets AS (SELECT DISTINCT split_part(n, ' ', 2) AS e FROM full_names),
+    epithets AS (SELECT DISTINCT split_part(n, ' ', 2) AS e FROM full_names WHERE by_epithet),
     -- The first current name at or after an epithet starts with it, if any does.
     unread AS (
       SELECT e FROM epithets ASOF LEFT JOIN (SELECT DISTINCT n AS name FROM search_names) ON name >= e
       WHERE name IS NULL OR NOT starts_with(name, e)
     )
-    SELECT * FROM (
+    SELECT * EXCLUDE (by_epithet) FROM (
       FROM full_names
       UNION ALL BY NAME
-      SELECT * REPLACE (split_part(n, ' ', 2) AS n) FROM full_names WHERE split_part(n, ' ', 2) IN (FROM unread)
+      SELECT * REPLACE (split_part(n, ' ', 2) AS n) FROM full_names WHERE by_epithet AND split_part(n, ' ', 2) IN (FROM unread)
     )
     WHERE length(n) >= 3
     QUALIFY row_number() OVER (PARTITION BY n, id, row_key ORDER BY matched_synonym) = 1

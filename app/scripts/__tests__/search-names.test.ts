@@ -28,7 +28,7 @@ beforeAll(async () => {
       `('rarae', 'Alia rarae', 2, '', NULL, 'Alia rarae', '', false, 'C1', 'birds', 'NE', 'aves', 'o', 'f')`,
     ].join(",\n")}
   ) t(name_lo, matched_name, name_kind, rank_name, id, scientific_name, common_name, assessed, col_id, taxon_group, category, class_name, order_name, family)) TO '${uri("name-index.parquet")}'`);
-  await conn.run(`COPY (SELECT 'Felis concolorix' AS synonym_name, 2::BIGINT AS sis_id UNION ALL SELECT 'Old rara', NULL) TO '${uri("synonym-index.parquet")}'`);
+  await conn.run(`COPY (SELECT 'Felis concolorix' AS synonym_name, 2::BIGINT AS sis_id, NULL AS accepted_col_id UNION ALL SELECT 'Vetus xena', NULL, 'C1' UNION ALL SELECT 'Vetus xena var. minor', NULL, 'C1' UNION ALL SELECT 'Solus tantum var. minor', NULL, 'C1') TO '${uri("synonym-index.parquet")}'`);
   fs.mkdirSync(uri("species"));
   await conn.run(`COPY (SELECT * FROM (VALUES
     ('col-C1', 'C1', 'Alia rarae', true, true), ('mdd-9', NULL, 'Novus rara', true, true), ('col-C3', 'C3', 'Assessed elsewhere', true, false)
@@ -50,13 +50,16 @@ describe("search_names", () => {
 });
 
 describe("other_names", () => {
-  it("holds old names of assessed species and species in no index, not what the index has", async () => {
+  it("holds old names and species in no index, not what the index has", async () => {
     const got = await rows("SELECT n, id, row_key, matched_synonym FROM other_names ORDER BY n");
     expect(got.map((r) => [r.n, r.id == null ? null : Number(r.id), r.row_key, r.matched_synonym])).toEqual([
       ["concolorix", 2, null, "Felis concolorix"],
       ["felis concolorix", 2, null, "Felis concolorix"],
       // Not by "rara": "rarae", an epithet the index has, starts with it.
       ["novus rara", null, "mdd-9", null],
+      // An awaiting species' old varieties only where nothing has the name without; none by epithet.
+      ["solus tantum var. minor", null, "col-C1", "Solus tantum var. minor"],
+      ["vetus xena", null, "col-C1", "Vetus xena"],
     ]);
   });
 });
