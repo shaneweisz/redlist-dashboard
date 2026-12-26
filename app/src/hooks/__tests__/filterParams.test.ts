@@ -1415,6 +1415,7 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   sortDirection: { sortDirection: "asc" },
   sortField2: { sortField2: "totalGbif" },
   sortDirection2: { sortField2: "totalGbif", sortDirection2: "asc" },
+  groupsView: { groupsView: "table" },
   mapViewMode: { mapViewMode: "list" },
   speciesView: { speciesView: "scatter" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },

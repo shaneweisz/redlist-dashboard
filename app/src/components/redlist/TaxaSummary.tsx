@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useRef } from "react";
-import { type LayoutMode } from "@/hooks/useFilterParams";
+import { type GroupsView, type LayoutMode } from "@/hooks/useFilterParams";
 import { useDescribedSource } from "@/hooks/summary/useDescribedSource";
 import { useFlatSections } from "@/hooks/summary/useFlatSections";
 import { useSectionNav } from "@/hooks/summary/useSectionNav";
@@ -16,6 +16,7 @@ import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode } from "@/lib/gbif-record
 import { summaryLayout } from "@/lib/summary/layout";
 import { grandTotals } from "@/lib/summary/rows";
 import type { SelectedRow } from "@/lib/summary/types";
+import { GroupDirectory } from "./summary/GroupDirectory";
 import { FlatSections } from "./summary/FlatSections";
 import { SectionBar } from "./summary/SectionBar";
 import { SelectionPath } from "./summary/PathRows";
@@ -35,6 +36,8 @@ interface Props {
   onToggleSubgroup: (subgroupId: string) => void;
   /** Navigate directly to a taxon + subgroup (used by Table 1a click-through) */
   onNavigateToSubgroup?: (taxonId: string, subgroupId: string) => void;
+  /** The address that goes to. */
+  subgroupHref?: (taxonId: string, subgroupId: string) => string;
   /** Always every taxon's row, whatever is selected, the selected one
    *  marked: the table as a picker to change taxon with, not the page's
    *  record of where it is. */
@@ -47,6 +50,8 @@ interface Props {
    * button can return to it. */
   layoutMode: LayoutMode;
   onLayoutModeChange: (mode: LayoutMode) => void;
+  /** The Specialist Group page as a directory, in either order, or as the table. */
+  groupsView?: GroupsView;
   /** Rendered full width, always visible, when layoutMode === "country" — a
    * promoted WorldMap/CountryStatsList panel built by RedListView (which already
    * owns the country-stats data and click-through wiring), kept out of this
@@ -93,7 +98,7 @@ interface Props {
  * flat views' sections and the columns each have a hook (hooks/summary/); the
  * arithmetic is in lib/summary/; the rows are in ./summary/.
  */
-export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const scope = useSummaryScope({ layoutMode, placeScoped, countryScope, realmScope, assessmentScope });
   const { countryPart } = scope;
   const described = useDescribedSource();
@@ -113,14 +118,16 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   // The Specialist Groups' own page, not the breadcrumb's picker of them: every
   // section open on one long page, with links to them.
   const sscPage = sscMode && !fullTable;
+  // It opens as a directory of the groups; the table is there to compare them.
+  const directory = sscPage && groupsView !== "table" && !flat.failed;
   const boxRef = useRef<HTMLDivElement | null>(null);
   const setBox = useCallback((el: HTMLDivElement | null) => {
     boxRef.current = el;
     const done = scrollBoxRef(el);
     return () => { boxRef.current = null; done?.(); };
   }, [scrollBoxRef]);
-  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, boxRef, startAtColumn });
-  const stuck = sscPage && sectionNav.fits;
+  const sectionNav = useSectionNav({ on: sscPage && !flat.loading && !(loading && taxa.length === 0) && !!flat.sections, table: !directory, boxRef, startAtColumn });
+  const stuck = sscPage && !directory && sectionNav.fits;
 
   // Only the very first load (no data at all yet, in any mode) blanks the
   // WHOLE component out to this — in country mode the table itself is still
@@ -178,7 +185,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
   };
   const nav: SummaryNav = {
     selectedTaxa, selectedSubgroups, fullTable, disableAllSpecies,
-    onToggleTaxon, onToggleSubgroup, onNavigateToSubgroup, onLayoutModeChange, onReselect, onHoverTaxon,
+    onToggleTaxon, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, onLayoutModeChange, onReselect, onHoverTaxon,
     holdMultiSelect: multiSelect.hold,
   };
   // Every taxon's row shows: as a picker, or while a multi-select is under way.
@@ -242,7 +249,10 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
             Country mode already gets its gap from the real grid box's own
             mb-4 (see the ternary a few lines up), so skip it here to avoid
             doubling up. */}
-        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} />}
+        {sscPage && !flat.failed && <SectionBar flat={flat} sections={sectionNav} boxRef={boxRef} table={!directory} />}
+        {directory ? (
+          <GroupDirectory ref={setBox} sections={flat.sections ?? []} byAssessed={groupsView === "assessed"} stuckHeight={sectionNav.offset} nav={nav} />
+        ) : (<>
         {/* --ssc-stuck: what is stuck above the groups, which one tabbed to scrolls clear of. */}
         <div ref={setBox} data-summary-table className={`relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl ${stuck ? "overflow-clip" : "overflow-x-auto"} ${countryMode ? (countryTableSmall ? "flex-1 [zoom:.75]" : "flex-1") : "mb-4"}`} style={{ ...rightFade, ...(sscPage ? { "--ssc-stuck": `${sectionNav.offset + (stuck ? 44 : 8)}px` } : {}) } as React.CSSProperties}>
           {/* Country view's table is a column beside the map: a deep
@@ -305,6 +315,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         </tbody>
       </table>
         </div>
+        </>)}
       </div>
     </div>
     {/* The row under the table: landing-only (the views are the bar's tabs),

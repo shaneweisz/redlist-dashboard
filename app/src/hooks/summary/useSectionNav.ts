@@ -36,8 +36,10 @@ function takePlace() {
  * box holds its own sticky rows, so only a table that fits can keep its
  * own headings at the top of the window; another's are copied there (StuckHead).
  */
-export function useSectionNav({ on, boxRef, startAtColumn }: {
+export function useSectionNav({ on, table: inTable, boxRef, startAtColumn }: {
   on: boolean;
+  /** The groups are in the table, whose headings stay in view too, not the directory (GroupDirectory). */
+  table: boolean;
   boxRef: RefObject<HTMLDivElement | null>;
   startAtColumn: (col: ColumnId | null) => void;
 }) {
@@ -49,7 +51,8 @@ export function useSectionNav({ on, boxRef, startAtColumn }: {
   /** The link last pressed: near the end of the page, its section can't reach the top to be found there. */
   const pressed = useRef<string | null>(null);
 
-  const offset = heights.site + heights.bar + (fits ? heights.head : STUCK_HEAD_HEIGHT);
+  // The directory has no head to clear, only the bar: a pixel more, so rounding does not leave the section before current.
+  const offset = heights.site + heights.bar + (!inTable ? 1 : fits ? heights.head : STUCK_HEAD_HEIGHT);
   const sectionEl = (id: string) => boxRef.current?.querySelector<HTMLElement>(`[data-ssc-section="${id}"]`) ?? null;
 
   useLayoutEffect(() => {
@@ -58,21 +61,21 @@ export function useSectionNav({ on, boxRef, startAtColumn }: {
     const head = table?.querySelector("thead");
     const bar = barRef.current;
     const site = document.querySelector<HTMLElement>("header[data-sticky-bar]");
-    if (!on || !box || !table || !head || !bar) return;
+    if (!on || !box || !bar || (inTable && (!table || !head))) return;
     const measure = () => {
-      setFits(table.offsetWidth <= box.clientWidth + 1);
-      const next = { site: site?.offsetHeight ?? 0, bar: bar.offsetHeight, head: head.offsetHeight };
+      setFits(!table || table.offsetWidth <= box.clientWidth + 1);
+      const next = { site: site?.offsetHeight ?? 0, bar: bar.offsetHeight, head: head?.offsetHeight ?? 0 };
       setHeights((prev) => (prev.site === next.site && prev.bar === next.bar && prev.head === next.head ? prev : next));
     };
     measure();
     const resized = new ResizeObserver(measure);
-    for (const el of [box, table, head, bar, ...(site ? [site] : [])]) resized.observe(el);
+    for (const el of [box, table, head, bar, site]) if (el) resized.observe(el);
     // A frame on: the group's panes, which keep the page behind them from scrolling, are going as this shows.
     const place = takePlace();
     startAtColumn(place?.column ?? null);
     if (place) requestAnimationFrame(() => window.scrollTo(0, place.y));
     return () => resized.disconnect();
-  }, [on, boxRef, startAtColumn]);
+  }, [on, inTable, boxRef, startAtColumn]);
 
   useEffect(() => {
     if (!on) return;
@@ -95,7 +98,7 @@ export function useSectionNav({ on, boxRef, startAtColumn }: {
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
-  }, [on, offset, boxRef]);
+  }, [on, inTable, offset, boxRef]);
 
   const goTo = useCallback((id: string) => {
     const el = sectionEl(id);

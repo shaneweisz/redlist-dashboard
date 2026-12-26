@@ -39,6 +39,9 @@ export type ViewMode = "reassessments" | "new-assessments";
 // (docs/specs/place.md, R11).
 export type LayoutMode = "table1a" | "ssc" | "country" | "realm" | "place" | null;
 
+/** How the Specialist Group page (layout=ssc) lists its groups: a directory A to Z (the default) or most assessed first, or a table of their figures. */
+export type GroupsView = "name" | "assessed" | "table";
+
 // Every layout mode that isn't the default taxonomic table. Kept as one list so
 // adding a mode doesn't mean remembering to widen two separate parse sites
 // (layout= and origin=) that would otherwise silently drop the new value.
@@ -712,6 +715,7 @@ export const FILTER_SCHEMA = {
     parse: (p) => (p.get("dir2") === "asc" ? "asc" : "desc"),
     write: () => {}, // written by sortField2
   }),
+  groupsView: choice("groups", ["assessed", "table"], "name", { role: "view" }) as Param<GroupsView>,
   mapViewMode: choice("mapview", ["list"], "map", { role: "view" }) as Param<MapViewMode>,
   // The species pane's Table | Tree | Scatter switch (a display choice, like
   // mapview): in the URL so a link (the landing page's examples) can open on
@@ -850,6 +854,14 @@ export function placeViewStep(prev: FilterState): FilterState {
     ...prev, ...clearedFilters(), place: prev.place,
     taxa: new Set<string>(), subgroups: new Set<string>(), layoutMode: "place", originLayout: null, ...SPECIES_SCOPED_RESET,
   });
+}
+
+/** A sub-group opened from a flat table or the Specialist Groups, all else as it was. `origin`: the view it stays in the place of. */
+export function openSubgroupStep(prev: FilterState, taxonId: string, subgroupId: string, origin: LayoutMode = null): FilterState {
+  return {
+    ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]),
+    layoutMode: null, originLayout: origin, groupsView: "name", ...SPECIES_SCOPED_RESET,
+  };
 }
 
 /**

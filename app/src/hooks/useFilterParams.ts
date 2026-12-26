@@ -8,7 +8,7 @@ import { endOverlay, overlayIsOpen, overlayMark } from "@/lib/dashboard/overlay-
 import { LITERATURE_RANGE_KEYS, literatureKeyParts, type LiteratureRanges } from "@/lib/literature";
 import { DEFAULT_GBIF_RECORD_MODE, type GbifRecordMode, GBIF_RANGE_KEYS, DEFAULT_GBIF_CHART_KEY, gbifKeyParts, type GbifRangeKey, type GbifRanges } from "@/lib/gbif-records";
 import {
-  parseParams, mergeParamsIntoSearch, clearedFilters, placeRule, openPlaceStep, placeViewStep, clearAllStep, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
+  parseParams, mergeParamsIntoSearch, clearedFilters, placeRule, openPlaceStep, placeViewStep, openSubgroupStep, clearAllStep, viewSwitchReset, filterKey, scopeAppliesTo, SPECIES_SCOPED_RESET,
   type FilterState, type ViewMode, type LayoutMode, type DetailTabParam, DEFAULT_DETAIL_TAB, type MapSortKey, type ExactFilters,
   type SortField, type TriageGroup,
 } from "@/lib/filter-params";
@@ -180,7 +180,7 @@ export function useFilterParams() {
     (mode: LayoutMode) => change((prev) => ({
       // A deliberate, explicit mode choice overrides any "return to X"
       // memory exitLayoutModeForTaxon left behind — see originLayout's doc.
-      ...prev, layoutMode: mode, originLayout: null,
+      ...prev, layoutMode: mode, originLayout: null, groupsView: "name",
       assessmentScope: scopeAppliesTo(mode) ? prev.assessmentScope : null,
       // The realm picked in the Realm view, or the countries in the Country
       // view, go with it: elsewhere they would quietly narrow a view that
@@ -204,9 +204,7 @@ export function useFilterParams() {
   // `origin`: the scope view being left (Country), remembered as
   // exitLayoutModeForTaxon does, so the taxon stays in its place.
   const navigateToTaxonSubgroup = useCallback(
-    (taxonId: string, subgroupId: string, origin: LayoutMode | null = null) => change((prev) => (
-      { ...prev, taxa: new Set([taxonId]), subgroups: new Set([subgroupId]), layoutMode: null, originLayout: origin, ...SPECIES_SCOPED_RESET }
-    ), true),
+    (taxonId: string, subgroupId: string, origin: LayoutMode | null = null) => change((prev) => openSubgroupStep(prev, taxonId, subgroupId, origin), true),
     [change]
   );
 
@@ -239,7 +237,7 @@ export function useFilterParams() {
   // to that landing page instead of the generic default view.
   const exitLayoutModeForTaxon = useCallback(
     (taxonId: string, mode: LayoutMode) => change((prev) => (
-      { ...prev, taxa: new Set([taxonId]), subgroups: new Set<string>(), layoutMode: null, originLayout: mode, ...SPECIES_SCOPED_RESET }
+      { ...prev, taxa: new Set([taxonId]), subgroups: new Set<string>(), layoutMode: null, originLayout: mode, groupsView: "name", ...SPECIES_SCOPED_RESET }
     ), true),
     [change]
   );
