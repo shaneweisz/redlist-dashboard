@@ -48,8 +48,6 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   } = useDashboard();
   // How # Described adds up, opened from the chip beside the name.
   const [explainOpen, setExplainOpen] = React.useState(false);
-  // A Specialist Group's remit and the species it holds, opened from the chip after it.
-  const [remitOpen, setRemitOpen] = React.useState(false);
   // Filters narrowing the list below the page's species: how many match (and,
   // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
   // One credited person as the filter: the page is theirs (PersonHeader).
@@ -290,9 +288,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
   return (
-    // Sticks while filtered, unless the Remit is open below it: a header that
-    // tall would cover the charts it is over.
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches && !remitOpen ? STICKY_HEADER : ""}`}>
+    <>
+    {/* Sticks while filtered. */}
+    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -319,16 +317,6 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             {/* In a place the page is the place's: it is the title, and the taxon the line under it (R15). */}
             <span data-header-title className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{herePlace ?? selectedRow.name}</span>
-            {remit && (
-              <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
-                title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
-                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${remitOpen
-                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
-                Remit
-                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${remitOpen ? "rotate-180" : ""}`}>▾</span>
-              </button>
-            )}
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}
@@ -364,7 +352,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           {sourceUrl && (
             <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
               className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
-              IUCN page ↗
+              IUCN page
             </a>
           )}
           {/* Beside the view cards (a pane with the width) the bars are under the
@@ -380,7 +368,10 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {/* How # Described adds up from the two counts, each table under its count. */}
     {/* Not while filtered: its "described" line, the way to close it, gives way. */}
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
-    {remitOpen && remit && <RemitPanel nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} />}
     </div>
+    {/* A card of its own, so that the header can stick without it. Over the charts' sheet
+        it starts closed: the sheet was opened for the charts. */}
+    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} startOpen={views} />}
+    </>
   );
 }

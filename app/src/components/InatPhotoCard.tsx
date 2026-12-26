@@ -208,7 +208,7 @@ export function InatPhotoWithPreview({ obs, idx, onHover, onLeave }: { obs: Inat
               </div>
             )}
             <a href={obs.url} target="_blank" rel="noopener noreferrer" className="inline-block text-blue-600 dark:text-blue-400 hover:underline">
-              View on iNaturalist ↗
+              View on iNaturalist
             </a>
           </div>
         </div>,

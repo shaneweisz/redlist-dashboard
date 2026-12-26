@@ -738,7 +738,7 @@ function bySpecies(records: NoteRecord[]): Group[] {
 function GroupRows({ g, h, counts, unit = false }: { g: Group; h: Hover; counts: boolean; unit?: boolean }) {
   const n = (v: number | null | undefined, r: NoteRecord) => !counts ? null
     : <a className={LINK} href={`/api/gbif-link?key=${encodeURIComponent(r.id)}`} target="_blank" rel="noopener noreferrer" title="Its records on GBIF">
-        {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"} ↗</a>;
+        {v != null ? `${v.toLocaleString()}${unit ? ` record${v === 1 ? "" : "s"}` : ""}` : "counted"}</a>;
   const auth = (r: NoteRecord) => <span className={MUTED}>{r.authorship ?? ""}</span>;
   // Beside the records, a phone has no room for the authority's column: it sits under the name.
   const authCell = counts ? "hidden sm:table-cell " : "";

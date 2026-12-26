@@ -151,7 +151,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
 
   const sumTable = (
     <Table title={<>How the {sum.described.toLocaleString()} add up, by {one
-      ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title} ↗</a>
+      ? <a href={one.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">{one.title}</a>
       : all}</>} lines={sumLines} total={sum.described} totalLabel="described"
       {...props} />
   );

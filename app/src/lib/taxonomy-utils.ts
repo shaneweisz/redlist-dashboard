@@ -726,6 +726,26 @@ export function alsoSpeciesText(filter: SpeciesFilter): string {
   return held.length === 0 ? "" : `; also ${held.join(", ")}`;
 }
 
+/**
+ * What a table of a group's species by `rank` can't show of its remit: the
+ * finer taxa it holds by name rather than as a whole row (`only`), and those
+ * left out of a row (`excludes`). Polar Bear SG's one genus is Ursus, but it holds
+ * only Ursus maritimus, which Bear SG's Ursus is without.
+ */
+export function remitExceptions(filter: SpeciesFilter, rank: FilterRank): { only: string[]; excludes: string[] } {
+  const finer = (byRank: [FilterRank | "species", string[] | undefined][]) => {
+    const order = ["class", "order", "family", "genus", "species"];
+    return [...new Set(byRank.flatMap(([r, names]) => (order.indexOf(r) > order.indexOf(rank) ? names ?? [] : [])))].map(capitalizeSpeciesName);
+  };
+  return {
+    only: finer([["order", filter.orderNames], ["family", filter.families], ["genus", filter.genera], ["genus", filter.extraGenera],
+      ["species", filter.speciesNames], ["species", filter.extraSpeciesNames]]),
+    excludes: finer([["order", filter.excludeOrders], ["family", filter.excludeFamilies], ["genus", filter.excludeGenera],
+      // A species is no part to speak of in an order or class (Shark SG's are old synonyms).
+      ["species", rank === "family" || rank === "genus" ? filter.excludeSpeciesNames : undefined]]),
+  };
+}
+
 /** One piece of a describeFilter() result: plain text, or a taxon name to link. */
 export interface DescribeFilterSegment {
   text: string;
