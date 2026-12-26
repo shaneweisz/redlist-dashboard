@@ -186,19 +186,19 @@ function PercentBar({ percent, color, isAll = false, count, fontWeight, flagOver
   const fillColor = isAll ? "rgba(255,255,255,0.25)" : color;
   const fw = fontWeight || "font-medium";
   return (
-    <div className="flex items-center gap-1.5 sm:gap-3 min-w-[150px] sm:min-w-[230px] md:min-w-[250px]">
+    <div data-percent-bar className="flex items-center gap-1.5 sm:gap-3 min-w-[150px] sm:min-w-[230px] md:min-w-[250px]">
       {count != null && (
         <span className={`text-sm md:text-base ${fw} tabular-nums text-zinc-700 dark:text-zinc-300 w-[48px] sm:w-[60px] text-right flex-shrink-0`}>
           {count.toLocaleString()}
         </span>
       )}
-      <div className="flex-1 min-w-[40px] h-3.5 sm:h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
+      <div data-bar-track className="flex-1 min-w-[40px] h-3.5 sm:h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
         <div
           className="h-full rounded-full transition-all"
           style={{ width: `${clampedPercent}%`, backgroundColor: fillColor }}
         />
       </div>
-      <span className="text-xs md:text-sm tabular-nums text-zinc-500 dark:text-zinc-400 w-[44px] sm:w-[52px] text-right flex-shrink-0">
+      <span data-bar-percent className="text-xs md:text-sm tabular-nums text-zinc-500 dark:text-zinc-400 w-[44px] sm:w-[52px] text-right flex-shrink-0">
         {percent.toFixed(1)}%
       </span>
       {flagOver100 && (

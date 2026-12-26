@@ -52,7 +52,7 @@ export function TotalRow({ id, name, totals, realmDescribed, layout, nav }: {
         </div>
       </td>
       {isVisible("described") && (
-        <td className={numericTdNoDividerClasses}>
+        <td className={`${numericTdNoDividerClasses} ${layout.sscPage ? "max-sm:hidden" : ""}`}>
           <span className={`${TAXON_TEXT} tabular-nums`}>
             {totals.described.toLocaleString()}
           </span>

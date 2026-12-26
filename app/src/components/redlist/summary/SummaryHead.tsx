@@ -10,6 +10,7 @@ import { BAR_CATEGORIES, COLUMN_IDS, COLUMN_LABELS, PLACE_PERCENT_NOTE, REALM_PE
 import { CHART_MENU_PANEL_CLASS } from "../chart-controls";
 import { DescribedSourceInfoIcon } from "../DescribedInfoIcon";
 import { HoverNote } from "../HoverNote";
+import { GroupFilter } from "./GroupFilter";
 import {
   OutdatedInfoIcon, centeredThClasses, flexThClasses, numericThClasses, numericThNoDividerClasses, numericThWrapClasses,
   stickyClasses,
@@ -26,31 +27,19 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
   /** Offered in the # Described heading's note, where Table 1a is cited: the way into it. */
   onViewTable1a?: () => void;
 }) {
-  const { isVisible, flatMode, sscMode, countryMode, scopeStyleColumns, realmBars, placeBars, compactOutdated, wideOutdated, taxonCellPad } = layout;
+  const { isVisible, flatMode, sscMode, sscPage, headStuckAt, countryMode, scopeStyleColumns, realmBars, placeBars, compactOutdated, wideOutdated, taxonCellPad } = layout;
   return (
-    <thead>
+    <thead className={headStuckAt != null ? "sticky z-20 shadow-[0_1px_0_0_var(--color-zinc-200)] dark:shadow-[0_1px_0_0_var(--color-zinc-700)]" : undefined} style={{ top: headStuckAt ?? undefined }}>
       <tr className="bg-zinc-50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <th className={`${stickyClasses} bg-zinc-50 dark:bg-zinc-800 ${taxonCellPad} ${flatMode ? "text-left" : "text-center"} text-sm font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap w-0 ${flatMode ? "max-w-[160px] sm:max-w-[240px] lg:max-w-[300px]" : ""}`}>
           {/* With the groups' filter, a phone's narrow column takes it on a line of its own. */}
-          <div className={`flex items-center gap-1.5 ${sscMode ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
+          <div className={`flex items-center gap-1.5 ${sscMode && !sscPage ? "max-sm:flex-wrap" : ""} ${flatMode ? "justify-start" : "justify-center"}`}>
             {sscMode ? "Specialist Group" : "Taxon"}
             {/* The groups' filter, beside the heading of the column it searches,
-                as the species list's name filter is. */}
-            {sscMode && (
-              <div className="relative max-sm:order-last max-sm:basis-full sm:shrink-0 sm:w-36 font-normal">
-                <input
-                  type="text"
-                  value={flat.groupFilter}
-                  onChange={(e) => flat.filterGroups(e.target.value)}
-                  placeholder="Filter by name..."
-                  aria-label="Filter specialist groups by name"
-                  title="Filter specialist groups by name, e.g. sponge"
-                  className="w-full pl-6 pr-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-500"
-                />
-                <svg className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
+                as the species list's name filter is. On the page it is in the
+                bar above instead (SectionBar), which stays in view. */}
+            {sscMode && !sscPage && (
+              <GroupFilter flat={flat} className="max-sm:order-last max-sm:basis-full sm:shrink-0 sm:w-36" />
             )}
             {/* Country View always shows the same fixed 3 columns — nothing to
                 toggle, so the columns menu button doesn't apply there. */}
@@ -70,7 +59,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
           </div>
         </th>
         {isVisible("described") && (
-          <th className={flatMode ? numericThWrapClasses : numericThNoDividerClasses}>
+          <th className={`${flatMode ? numericThWrapClasses : numericThNoDividerClasses} ${sscPage ? "max-sm:hidden" : ""}`}>
             <span className="inline-flex items-center gap-1">
               Described
               <DescribedSourceInfoIcon describedSource={described.describedSource} setDescribedSource={described.chooseDescribedSource}
