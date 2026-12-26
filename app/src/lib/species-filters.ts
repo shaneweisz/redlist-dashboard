@@ -8,7 +8,7 @@
  * `filters`; its clause goes in speciesFilter below, with an axis name if a
  * chart needs to leave it out.
  */
-import { THREATENED_CATEGORIES } from "@/config/taxa";
+import { THREATENED_CATEGORIES, normalizeCategory } from "@/config/taxa";
 import type { RedListSpecies } from "@/hooks/useRedListSpeciesQuery";
 import { inAssessmentSelection } from "@/lib/assessment-date-range";
 import { creditMatcher } from "@/lib/credit-match";
@@ -262,7 +262,7 @@ export function speciesFilter(f: SpeciesFilters, ctx: SpeciesFilterContext): Spe
 
   const matches = (s: RedListSpecies, skip: ReadonlySet<FilterAxis>): boolean => {
     if (!skip.has("search") && !matchesSearch(s)) return false;
-    if (!skip.has("categories") && f.categories.size > 0 && !f.categories.has(s.category)) return false;
+    if (!skip.has("categories") && f.categories.size > 0 && !f.categories.has(normalizeCategory(s.category))) return false;
     if (!skip.has("countries") && f.countries.size > 0 && !inPlaces(s, f.countries)) return false;
     // Year filters are gated on NE throughout: an unassessed species has no
     // assessment date to compare against.

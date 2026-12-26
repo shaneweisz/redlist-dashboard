@@ -3,7 +3,7 @@
 import React, { type ReactNode, useSyncExternalStore } from "react";
 import { literatureColumnNote, literatureLinkHref, literatureSearchUrl, LITERATURE_LINK_NOTE } from "@/lib/literature";
 import { DATA_VERSIONS } from "@/lib/data/data-versions";
-import { CATEGORY_COLORS, CATEGORY_NAMES, categoryInk } from "@/config/taxa";
+import { CATEGORY_COLORS, categoryInk, categoryName, normalizeCategory } from "@/config/taxa";
 import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
@@ -108,10 +108,12 @@ const DASH = <span className="text-zinc-400">—</span>;
  *  for the threatened. */
 export function CategoryBadge({ s, criteria }: { s: Species; criteria: string | null | undefined }) {
   const extinct = s.category === "EX" || s.category === "EW";
-  const name = CATEGORY_NAMES[s.category];
+  // An old code (LR/nt) is shown as it was given, in its modern category's colour.
+  const modern = normalizeCategory(s.category);
+  const name = categoryName(s.category);
   const badge = (
     <span aria-label={name} className={`px-2 py-0.5 text-xs font-medium rounded ${name || criteria ? "cursor-help" : ""}`}
-      style={{ backgroundColor: CATEGORY_COLORS[s.category] + (extinct ? "" : "20"), color: extinct ? "#fff" : categoryInk(s.category) }}>
+      style={{ backgroundColor: CATEGORY_COLORS[modern] + (extinct ? "" : "20"), color: extinct ? "#fff" : categoryInk(modern) }}>
       {s.category}
     </span>
   );

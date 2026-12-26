@@ -254,6 +254,13 @@ describe("speciesFilter", () => {
     expect(filter(fail).matches(lion, new Set([other]))).toBe(false);
   });
 
+  it("reads a pre-2001 category as its modern one, conservation dependent as Near Threatened", () => {
+    for (const [code, modern] of [["LR/nt", "NT"], ["LR/cd", "NT"], ["LR/lc", "LC"]]) {
+      expect(filter(`?categories=${modern}`).matches(species({ category: code }), none), code).toBe(true);
+      expect(filter("?categories=CR,EN,VU").matches(species({ category: code }), none), code).toBe(false);
+    }
+  });
+
   it("covers every axis but the triage selection in the table above", () => {
     const all: FilterAxis[] = ["search", "categories", "countries", "years", "assessmentYears", "obs", "assessmentCounts",
       "systems", "trends", "movement", "threats", "criteria", "habitat", "endemics", "growthForms", "specialistGroups", "assessors", "reviewers",

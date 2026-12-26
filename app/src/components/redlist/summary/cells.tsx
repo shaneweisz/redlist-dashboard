@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FaChevronRight, FaFlag, FaInfoCircle } from "react-icons/fa";
-import { CATEGORY_COLORS, CATEGORY_NAMES } from "@/config/taxa";
+import { CATEGORY_COLORS, CATEGORY_NAMES, normalizeCategory } from "@/config/taxa";
 import { BAR_CATEGORIES, NONE_DESCRIBED_NOTE, OVER_100_ASSESSED_NOTE, getAssessedBarColor, getOutdatedBarColor } from "@/lib/summary/columns";
 import type { ColumnId, PendingState } from "@/lib/summary/types";
 import { HoverNote } from "../HoverNote";
@@ -279,12 +279,15 @@ export function BreakdownBar({ byCategory }: { byCategory: Record<string, number
   const total = Object.values(byCategory).reduce((sum, n) => sum + n, 0);
   if (total === 0) return <span className="text-sm md:text-base text-zinc-400">—</span>;
 
+  // An old code (LR/nt) counts as its modern category.
+  const counts: Record<string, number> = {};
+  for (const [code, n] of Object.entries(byCategory)) counts[normalizeCategory(code)] = (counts[normalizeCategory(code)] ?? 0) + n;
   const segments = BAR_CATEGORIES
-    .filter((cat) => (byCategory[cat] || 0) > 0)
+    .filter((cat) => (counts[cat] || 0) > 0)
     .map((cat) => ({
       cat,
-      count: byCategory[cat],
-      pct: (byCategory[cat] / total) * 100,
+      count: counts[cat],
+      pct: (counts[cat] / total) * 100,
       color: CATEGORY_COLORS[cat] || "#a3a3a3",
       name: CATEGORY_NAMES[cat] || cat,
     }));

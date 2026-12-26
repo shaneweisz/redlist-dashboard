@@ -124,7 +124,7 @@ export function SummaryHead({ layout, columns, menuButtonRef, flat, described, o
         {isVisible("breakdown") && (
           <th data-col="breakdown" className={flexThClasses}>
             <span>{COLUMN_LABELS.breakdown}</span>
-            <div className="flex flex-wrap items-center gap-1.5 mt-1 font-normal normal-case">
+            <div className="flex items-center gap-1.5 mt-1 font-normal normal-case">
               {BAR_CATEGORIES.map((cat) => (
                 <span key={cat} className="inline-flex items-center gap-0.5">
                   <span

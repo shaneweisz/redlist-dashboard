@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type React from "react";
 import {
   shortCount,
-  assessedYearsAgo, categoryAxisLabel, categoryBars, chipSelection, compactCount, inGbifMode, knownCredits,
+  assessedYearsAgo, chipSelection, compactCount, inGbifMode, knownCredits,
   priorityOf, roleFromLegacyTab, speciesRowFacts, visibleTab, yearRuns, SKIP_CRITERIA, SKIP_HABITAT, SKIP_REVISION, SKIP_THREATS, SKIP_TRIAGE, type Species,
 } from "./values";
 
@@ -36,28 +36,6 @@ describe("a chart's skipped filters", () => {
     expect([...SKIP_CRITERIA]).toEqual(["criteria"]);
     expect([...SKIP_HABITAT]).toEqual(["habitat"]);
     expect([...SKIP_REVISION]).toEqual(["revision"]);
-  });
-});
-
-describe("the Conservation Status bars", () => {
-  const codes = (counts: Record<string, number>) => categoryBars(counts).map((b) => b.code);
-  it("are the eight global categories, empty ones included, with no others about", () => {
-    expect(codes({ CR: 2 })).toEqual(["EX", "EW", "CR", "EN", "VU", "NT", "LC", "DD"]);
-  });
-  it("add the pre-2001 and regional categories only when present, beside what they are nearest", () => {
-    expect(codes({ "LR/nt": 1 })).toEqual(["EX", "EW", "CR", "EN", "VU", "NT", "LR/nt", "LC", "DD"]);
-    expect(codes({ RE: 1, NA: 1, "LR/cd": 1, "LR/nt": 1, "LR/lc": 1 }))
-      .toEqual(["EX", "EW", "RE", "CR", "EN", "VU", "LR/cd", "NT", "LR/nt", "LC", "LR/lc", "DD", "NA"]);
-  });
-  it("count every species, a pre-2001 category's under its own name", () => {
-    const bars = categoryBars({ VU: 5, NT: 3, "LR/cd": 1, "LR/nt": 1 });
-    expect(bars.reduce((n, b) => n + b.count, 0)).toBe(10);
-    expect(bars.find((b) => b.code === "VU")).toMatchObject({ count: 5, percent: 50, label: "5 (50%)" });
-    expect(bars.find((b) => b.code === "LR/cd")).toMatchObject({ count: 1, label: "1 (10%)" });
-  });
-  it("tell the Lower Risk ones apart on the axis", () => {
-    expect(["NT", "LR/cd", "LR/nt", "LR/lc"].map(categoryAxisLabel))
-      .toEqual(["Near Threatened", "LR/conservation dep.", "LR/near threatened", "LR/least concern"]);
   });
 });
 

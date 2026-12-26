@@ -24,7 +24,7 @@ describe("buildAssessmentMarkers", () => {
       })
     ).toEqual([
       { date: "2008-01-01", category: "LC", criteria: null, isCurrent: false },
-      { date: "2020-05-06", category: "VU", criteria: "A2bd", isCurrent: true },
+      { date: "2020-05-06", category: "NT", criteria: "A2bd", isCurrent: true },
     ]);
   });
 

@@ -5,7 +5,7 @@
  */
 import type React from "react";
 import { gbifRecordCount, gbifRecordsSinceAssessment, type GbifRecordMode, gbifKeyParts, gbifMetricValue, type GbifRangeKey, type GbifMetric } from "@/lib/gbif-records";
-import { CATEGORY_COLORS, CATEGORY_NAMES, THREATENED_CATEGORIES } from "@/config/taxa";
+import { THREATENED_CATEGORIES } from "@/config/taxa";
 import { type FilterAxis } from "@/lib/species-filters";
 import { COL_RELEASE_PLAIN, COL_RELEASE_URL } from "@/lib/taxonomy-utils";
 import { describedListsFor, isMatchedList, listOfKind } from "@/config/described-lists";
@@ -273,29 +273,11 @@ export const REALM_ORDER = ["Terrestrial", "Freshwater", "Marine"];
  *  the Year Described chart's blue, so the two read as the same data. */
 export const NE_TRIAGE_COLORS: Record<string, string> = { NE: "#3b82f6" };
 
-/** Red List categories in the Conservation Status chart and the triage legend, in severity order. */
-export const ASSESSED_CATEGORIES = ["EX", "EW", "RE", "CR", "EN", "VU", "LR/cd", "NT", "LR/nt", "LC", "LR/lc", "DD", "NA"] as const;
+/** Red List categories in the triage legend, in severity order. RE and NA
+ *  exist only in regional assessments (lib/region-scope.ts): shown when plotted. */
+export const TRIAGE_LEGEND = ["EX", "EW", "RE", "CR", "EN", "VU", "NT", "LC", "DD", "NA"] as const;
 
-/** Those shown only when present: RE and NA exist only in regional assessments
- *  (lib/region-scope.ts), and the LR/ ones only where a species has not been
- *  assessed since the 2001 categories replaced them. */
-export const OCCASIONAL_CATEGORIES: ReadonlySet<string> = new Set(["RE", "NA", "LR/cd", "LR/nt", "LR/lc"]);
-
-/** The Conservation Status chart's bars, from the species count of each category. */
-export function categoryBars(counts: Record<string, number>) {
-  const shown = ASSESSED_CATEGORIES.filter((code) => !OCCASIONAL_CATEGORIES.has(code) || counts[code]);
-  const total = shown.reduce((sum, code) => sum + (counts[code] || 0), 0);
-  return shown.map((code) => {
-    const count = counts[code] || 0;
-    const percent = total > 0 ? Math.round((count / total) * 100) : 0;
-    return { code, name: code, count, color: CATEGORY_COLORS[code] || "#999", percent, label: `${count.toLocaleString()} (${percent}%)` };
-  });
-}
-
-/** A category's name on the chart's axis: in full, but for "Lower Risk", which
- *  would leave no room for the part that tells the three apart. */
-export const categoryAxisLabel = (code: string): string =>
-  code === "LR/cd" ? "LR/conservation dep." : (CATEGORY_NAMES[code] ?? code).replace(/^Lower Risk\//, "LR/");
+export const REGIONAL_ONLY_CATEGORIES: ReadonlySet<string> = new Set(["RE", "NA"]);
 
 // Info note on the toggle's Not Evaluated count.
 export const NE_COUNT_NOTE = `Counted according to the taxonomy of ${COL_RELEASE_PLAIN}.`;

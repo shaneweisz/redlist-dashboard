@@ -16,7 +16,7 @@ import {
 import { assessmentValueYearsAgo } from "@/lib/assessment-date-range";
 import { ALPHA2_TO_NAME } from "@/lib/countries";
 import { faoAreaLabel, placesOf } from "@/lib/fao-areas";
-import { TAXA } from "@/config/taxa";
+import { CATEGORY_COLORS, TAXA, normalizeCategory } from "@/config/taxa";
 import { nameSearchPredicate, speciesFilter, type FilterAxis } from "@/lib/species-filters";
 import { specialistGroupLabel, speciesMatchesNode } from "@/lib/taxonomy-utils";
 import { inTriageRowSelection, toPlotY, triageXExtent, inTriageSelection, rowY, triageTest, type PriorityBox, type PriorityPoint, type TriageRect, type TriageRow, type TriageZoom, type YScale } from "@/components/redlist/PriorityScatter";
@@ -27,8 +27,8 @@ import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 import { LITERATURE_BUCKETS, literatureBucket, literatureValue } from "@/lib/literature";
 
 import {
-  REALM_ORDER, OCCASIONAL_CATEGORIES, SKIP_CATEGORIES, SKIP_LITERATURE, SKIP_OBS, SKIP_PRIORITY, SKIP_TRIAGE,
-  SKIP_TRIAGE_ROWS, SKIP_YEARS, THREATENED_SET, ASSESSED_CATEGORIES, TRIAGE_ROWS_PER_PAGE, assessedYearsAgo, categoryBars,
+  REALM_ORDER, REGIONAL_ONLY_CATEGORIES, SKIP_CATEGORIES, SKIP_LITERATURE, SKIP_OBS, SKIP_PRIORITY, SKIP_TRIAGE,
+  SKIP_TRIAGE_ROWS, SKIP_YEARS, THREATENED_SET, TRIAGE_LEGEND, TRIAGE_ROWS_PER_PAGE, assessedYearsAgo,
   inGbifMode, priorityOf, skipSet, type Species,
 } from "@/lib/dashboard/values";
 import {  } from "@/components/dashboard/parts";
@@ -228,9 +228,22 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
     taxaFilteredSpecies.forEach(s => {
       if (s.category === "NE") return;
       if (!matchesFilters(s, SKIP_CATEGORIES)) return;
-      counts[s.category] = (counts[s.category] || 0) + 1;
+      // An old code counts as its modern category, as it filters (LR/nt is NT).
+      const category = normalizeCategory(s.category);
+      counts[category] = (counts[category] || 0) + 1;
     });
-    return categoryBars(counts);
+    // RE and NA exist only in regional assessments (lib/region-scope.ts): shown when present.
+    const DISPLAY_ORDER = ["EX", "EW", "RE", "CR", "EN", "VU", "NT", "LC", "DD", "NA"]
+      .filter((code) => (code !== "RE" && code !== "NA") || counts[code]);
+    const total = DISPLAY_ORDER.reduce((sum, code) => sum + (counts[code] || 0), 0);
+    return DISPLAY_ORDER.map(code => ({
+      code,
+      name: code,
+      count: counts[code] || 0,
+      color: CATEGORY_COLORS[code] || "#999",
+      percent: total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0,
+      label: `${(counts[code] || 0).toLocaleString()} (${total > 0 ? Math.round(((counts[code] || 0) / total) * 100) : 0}%)`,
+    }));
   }, [taxaFilteredSpecies, matchesFilters]);
 
   // The Year of Latest Assessment chart: one bar per calendar year, every year
@@ -411,7 +424,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
           const i = index.get(k);
           if (i === undefined) continue;
           const p: PriorityPoint = {
-            key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
+            key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: normalizeCategory(s.category),
             taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
             assessmentDate: s.assessment_date!, years, value: rowY(i, triageRowSlots), row: k,
           };
@@ -430,7 +443,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
       const p = priorityOf(s, priorityKey);
       if (!p || !matchesFilters(s, SKIP_TRIAGE)) continue;
       out.push({
-        key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: s.category,
+        key: s.species_key, name: s.scientific_name, commonName: s.common_name, category: normalizeCategory(s.category),
         taxon: s.taxon_id, total: gbifRecordCount(s, mode), newRecords: gbifRecordsSinceAssessment(s, mode),
         assessmentDate: s.assessment_date!, ...p,
       });
@@ -439,7 +452,7 @@ export function useTriageData(input: DashboardFiltersState & DashboardSpeciesSta
   }, [taxaFilteredSpecies, matchesFilters, isNewAssessments, priorityKey, triageRowData, triagePageRows, triageRowSlots]);
   const triageLegend = useMemo(() => {
     const plotted = new Set(priorityPoints.map((p) => p.category));
-    return ASSESSED_CATEGORIES.filter((c) => !OCCASIONAL_CATEGORIES.has(c) || plotted.has(c));
+    return TRIAGE_LEGEND.filter((c) => !REGIONAL_ONLY_CATEGORIES.has(c) || plotted.has(c));
   }, [priorityPoints]);
   // The axes' extents from the whole taxon, filters ignored, so applying or
   // changing a filter never rescales the chart and selections stay comparable.

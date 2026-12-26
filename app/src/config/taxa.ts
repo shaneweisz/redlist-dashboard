@@ -96,25 +96,20 @@ export const CATEGORY_COLORS: Record<string, string> = {
   // un-normalized (see normalizeCategory below) with its own color rather than
   // folded into one of them.
   T: "#ea580c",
-  // The 1994 criteria's "Lower Risk" subdivisions, still the latest category of
-  // species not reassessed since 2001: muted, so none reads as a modern one.
-  "LR/cd": "#cbb26a",
-  "LR/nt": "#a9b56b",
-  "LR/lc": "#86a983",
 };
 
 /**
  * A category's colour for text on its own tint or on the page. Some can't be
  * read there: the pale ones (EN, VU, NT, LC) on white, the dark ones (EX, EW,
  * RE, CR, DD) on black. globals.css has a shade that can, for each theme
- * (--category-ink-*, a "/" in the code as "-"); the rest are as they are.
+ * (--category-ink-*); the rest are as they are.
  */
 export const categoryInk = (category: string): string =>
-  `var(--category-ink-${category.replace("/", "-")}, ${CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE})`;
+  `var(--category-ink-${category}, ${CATEGORY_COLORS[category] ?? CATEGORY_COLORS.NE})`;
 
 /** Text on a category's solid colour: dark on the pale ones, white on the rest. */
 export const textOnCategory = (category: string): string =>
-  ["VU", "NT", "LC", "NE", "LR/cd", "LR/nt", "LR/lc"].includes(category) ? "#18181b" : "#ffffff";
+  ["VU", "NT", "LC", "NE"].includes(category) ? "#18181b" : "#ffffff";
 
 // Category order for sorting (most threatened first)
 export const CATEGORY_ORDER: Record<string, number> = {
@@ -124,11 +119,8 @@ export const CATEGORY_ORDER: Record<string, number> = {
   CR: 2,
   EN: 3,
   VU: 4,
-  "LR/cd": 4.5,
   NT: 5,
-  "LR/nt": 5.5,
   LC: 6,
-  "LR/lc": 6.5,
   DD: 7,
   NE: 8,
   NA: 9,
@@ -151,9 +143,6 @@ export const CATEGORY_NAMES: Record<string, string> = {
   RE: "Regionally Extinct",
   NA: "Not Applicable",
   T: "Threatened (pre-1994 category)",
-  "LR/cd": "Lower Risk/conservation dependent",
-  "LR/nt": "Lower Risk/near threatened",
-  "LR/lc": "Lower Risk/least concern",
 };
 
 // Older/historical Red List assessments sometimes use legacy category codes
@@ -165,7 +154,7 @@ export function normalizeCategory(code: string): string {
     const sub = code.split("/")[1];
     if (sub === "lc") return "LC";
     if (sub === "nt") return "NT";
-    if (sub === "cd") return "VU"; // Conservation Dependent -> treat as VU-adjacent
+    if (sub === "cd") return "NT"; // Conservation Dependent: folded into NT by the 2001 categories
     return code;
   }
   if (code === "V") return "VU";
@@ -186,6 +175,9 @@ const LEGACY_CATEGORY_NAMES: Record<string, string> = {
   NR: "Not Recognized",
   "Ex?": "Possibly Extinct",
   "Ex/E": "Extinct/Endangered",
+  "LR/cd": "Lower Risk/conservation dependent",
+  "LR/nt": "Lower Risk/near threatened",
+  "LR/lc": "Lower Risk/least concern",
 };
 
 /** A category's name as it was given: an old code's own name, not its modern equivalent's. */

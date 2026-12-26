@@ -7,8 +7,8 @@ import { chartControlClass } from "@/components/redlist/chart-controls";
 import { isOutdated, outdatedCutoffDate } from "@/lib/outdated";
 
 import { HoverTooltip } from "@/components/redlist/tooltips";
-import { categoryAxisLabel, THREATENED_SET, type Species } from "@/lib/dashboard/values";
-import { CATEGORY_NAMES } from "@/config/taxa";
+import { THREATENED_SET, type Species } from "@/lib/dashboard/values";
+import { CATEGORY_NAMES, normalizeCategory } from "@/config/taxa";
 import { COMPACT_ROW, FilterBarChart, GbifChartControls, Spinner, YearBarChart } from "@/components/dashboard/parts";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { CountryMapCard, gbifSnapshotInfo } from "@/components/dashboard/CountryMapCard";
@@ -57,9 +57,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               Threatened
             </button>
         </div>
-        {/* Taller past ten bars (RE, NA and the LR/ ones), so the names never touch. */}
-        <div className="flex-1 flex items-center justify-center"
-          style={{ minHeight: Math.max(150, categoryDataWithPercent.length * 14 + 10) }}>
+        <div className="flex-1 min-h-[150px] flex items-center justify-center">
           {chartsLoading ? (
             <Spinner />
           ) : categoryDataWithPercent.length > 0 ? (
@@ -69,14 +67,14 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
               selectedItems={selectedCategories}
               onBarClick={handleCategoryClick}
               onRangeSelect={rangeSelectCategories}
-              onBarHover={barHover("category", (c) => (s: Species) => s.category === c)}
+              onBarHover={barHover("category", (c) => (s: Species) => normalizeCategory(s.category) === c)}
               // Full names on the axis, read without hovering (codes had to
               // be explained to people looking on, #821); the code, IUCN's own
               // shorthand, in the hover's heading.
               yAxisWidth={116}
               tickLines={1}
               rightMargin={70}
-              tickLabel={categoryAxisLabel}
+              tickLabel={(code) => CATEGORY_NAMES[code] ?? code}
               labelFormatter={(code) => CATEGORY_NAMES[code] ? `${CATEGORY_NAMES[code]} (${code})` : code}
             />
           ) : null}
