@@ -17,7 +17,7 @@ import type { RowLayout, SummaryNav } from "./types";
 const ROW_TEXT = "text-sm md:text-base text-zinc-700 dark:text-zinc-300";
 
 /** One group's row: a Specialist Group, or a row of Table 1a. */
-function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFlatRow; catchAll: boolean; groupFilter: string; layout: RowLayout; nav: SummaryNav }) {
+function GroupRow({ row, catchAll, layout, nav }: { row: ResolvedFlatRow; catchAll: boolean; layout: RowLayout; nav: SummaryNav }) {
   const { isVisible, sscMode, taxonCellPad } = layout;
   return (
     <tr
@@ -32,7 +32,7 @@ function GroupRow({ row, catchAll, groupFilter, layout, nav }: { row: ResolvedFl
           // onNavigateToSubgroup clears the layout atomically as part of the
           // same history push — don't also clear it here, or the navigation
           // splits into two separate back-button steps.
-          if (layout.sscPage) rememberPlace(groupFilter, e.currentTarget.closest<HTMLElement>("[data-summary-table]"));
+          if (layout.sscPage) rememberPlace(e.currentTarget.closest<HTMLElement>("[data-summary-table]"));
           nav.onNavigateToSubgroup?.(row.parentTaxon ?? "mammals", row.group);
           return;
         }
@@ -192,7 +192,7 @@ function Section({ section, flat, layout, nav }: { section: FlatSection; flat: F
       </tr>
       {/* The section's rows, its catch-all row (if it has one) last. An SSC
           section shows its groups once opened; Table 1a's always. */}
-      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} catchAll={row.group === section.catchAllId} groupFilter={flat.groupFilter} layout={layout} nav={nav} />)}
+      {(!sscMode || sectionOpen) && catchAllLast(rows, section.catchAllId).map((row) => <GroupRow key={row.group} row={row} catchAll={row.group === section.catchAllId} layout={layout} nav={nav} />)}
     </>
   );
 }

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { columnsInView } from "@/lib/summary/columnScroll";
-import type { ColumnId, FlatSection } from "@/lib/summary/types";
+import { columnInView } from "@/lib/summary/columnScroll";
+import type { ColumnId } from "@/lib/summary/types";
 
 /** Where the page was when a group was opened from it: outlives the page, which unmounts under a group. */
-let left: { y: number; filter: string; column: ColumnId | null } | null = null;
+let left: { y: number; column: ColumnId | null } | null = null;
 /** The page is showing again by the browser's Back (or Forward), not by a link to it, which starts at the top. */
 let returning = false;
 const onPopState = () => { returning = new URLSearchParams(window.location.search).get("layout") === "ssc"; };
 
 /** A group is being opened from the page: going back shows the page as it was. */
-export function rememberPlace(filter: string, box: HTMLElement | null) {
-  left = { y: window.scrollY, filter, column: (box && columnsInView(box)[0]) ?? null };
+export function rememberPlace(box: HTMLElement | null) {
+  left = { y: window.scrollY, column: box && columnInView(box) };
   returning = false;
   window.addEventListener("popstate", onPopState);
 }
@@ -33,12 +33,9 @@ function takePlace() {
  * box holds its own sticky rows, so only a table that fits can keep its
  * headings at the top of the window.
  */
-export function useSectionNav({ on, boxRef, sections, filterGroups, startAtColumn }: {
+export function useSectionNav({ on, boxRef, startAtColumn }: {
   on: boolean;
   boxRef: RefObject<HTMLDivElement | null>;
-  /** The sections on screen: which is being read is worked out again as the filter changes them. */
-  sections: FlatSection[] | null;
-  filterGroups: (query: string) => void;
   startAtColumn: (col: ColumnId | null) => void;
 }) {
   const barRef = useRef<HTMLDivElement>(null);
@@ -70,15 +67,10 @@ export function useSectionNav({ on, boxRef, sections, filterGroups, startAtColum
     // A frame on: the group's panes, which keep the page behind them from scrolling, are going as this shows.
     const place = takePlace();
     startAtColumn(place?.column ?? null);
-    if (place) {
-      filterGroups(place.filter);
-      requestAnimationFrame(() => window.scrollTo(0, place.y));
-    }
+    if (place) requestAnimationFrame(() => window.scrollTo(0, place.y));
     return () => resized.disconnect();
-  }, [on, boxRef, filterGroups, startAtColumn]);
+  }, [on, boxRef, startAtColumn]);
 
-  // Other sections on screen: the link pressed before no longer says where the page is.
-  useEffect(() => { pressed.current = null; }, [sections]);
   useEffect(() => {
     if (!on) return;
     const measure = () => {
@@ -100,7 +92,7 @@ export function useSectionNav({ on, boxRef, sections, filterGroups, startAtColum
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
-  }, [on, offset, boxRef, sections]);
+  }, [on, offset, boxRef]);
 
   const goTo = useCallback((id: string) => {
     const el = sectionEl(id);
@@ -114,16 +106,7 @@ export function useSectionNav({ on, boxRef, sections, filterGroups, startAtColum
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sectionEl reads a ref
   }, [offset]);
 
-  /** Back to the first match, for a filter typed part-way down the page. */
-  const toStart = useCallback(() => {
-    const box = boxRef.current;
-    const bar = barRef.current;
-    if (!box || !bar) return;
-    const top = box.getBoundingClientRect().top - bar.offsetHeight - heights.site;
-    if (top < 0) window.scrollBy(0, top);
-  }, [boxRef, heights.site]);
-
-  return { barRef, active, fits, heights, offset, goTo, toStart };
+  return { barRef, active, fits, heights, offset, goTo };
 }
 
 export type SectionNavState = ReturnType<typeof useSectionNav>;

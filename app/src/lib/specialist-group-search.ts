@@ -21,7 +21,8 @@ const GROUPS = SPECIALIST_GROUP_IDS.flatMap((id) => {
  * first (the name's own first word matching), at most `limit`.
  */
 export function suggestSpecialistGroups(query: string, limit = 3): { id: string; name: string }[] {
-  const q = foldWords(query).filter((w) => w !== "specialist" && w !== "group" && w !== "sg");
+  // "RLA" is how the Specialist Group page shortens "Red List Authority".
+  const q = foldWords(query).filter((w) => w !== "specialist" && w !== "group" && w !== "sg" && w !== "rla");
   if (q.join("").length < 2) return [];
   return GROUPS.filter((g) => q.every((w) => g.words.some((n) => n.startsWith(w))))
     .sort((a, b) => Number(b.words[0].startsWith(q[0])) - Number(a.words[0].startsWith(q[0])) || a.name.localeCompare(b.name))

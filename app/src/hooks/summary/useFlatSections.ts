@@ -45,7 +45,7 @@ export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode, s
   const active = table1aMode ? table1a : ssc;
   const allSections = table1aMode ? table1aData : sscData;
 
-  // SSC groups mode only: a free-text filter over the ~100 specialist group rows.
+  // SSC groups' picker only: a free-text filter over the ~100 specialist group rows.
   // Table 1a's handful of rows fit on one screen and need no filter, so the box
   // isn't offered there — and the query is cleared on leaving SSC mode so coming
   // back doesn't land on a mysteriously short table.
@@ -81,7 +81,7 @@ export function useFlatSections({ table1aMode, sscMode, scope, gbifRecordMode, s
     retry: active.retry,
     groupFilter,
     groupFilterActive,
-    filterGroups: setGroupFilter,
+    filterGroups: (query: string) => setGroupFilter(query),
     shownGroupCount: countRows(sections),
     totalGroupCount: countRows(allSections),
     /** A section's groups show: it was opened, or a filter is on (every match shows). */
