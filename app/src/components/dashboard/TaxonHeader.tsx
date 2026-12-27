@@ -36,10 +36,11 @@ const PLACE_DESCRIBED_NOTE =
  *  branch so you can still switch back from that prompt.
  *  Shown for a searched species too: it opens beside its group, which this
  *  header describes. */
+// Says what is there, not where: some of these are groups' own sites, the rest their pages on iucn.org.
 const SourceLink = ({ url }: { url: string }) => (
-  <a href={url} target="_blank" rel="noopener noreferrer"
+  <a href={url} target="_blank" rel="noopener noreferrer" title={`${new URL(url).hostname.replace(/^www\./, "")} (opens in a new tab)`}
     className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
-    IUCN page
+    About this group
   </a>
 );
 
@@ -377,7 +378,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
               {hereTotal != null && selectedRow.id !== "all" && <> · {hereTotal} species across all taxa</>}
             </div>
           ) : rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
-          {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
+          {/* A Specialist Group's own site or page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
           {sourceUrl && (
             <SourceLink url={sourceUrl} />
           )}
