@@ -122,7 +122,7 @@ export function DescribedSourceInfoIcon({ describedSource, setDescribedSource, o
 // A row's "# Described Species" info icon, where the number is IUCN's Table 1a
 // estimate: who the estimate is by, with its links. A number counted from the
 // checklists has no icon: a Specialist Group's page says how it adds up (the
-// # Described and Remit chips by its name). Click-to-open (not hover), so the
+// # Described line and Remit card there). Click-to-open (not hover), so the
 // popover stays put while the mouse moves onto its links, and portal-rendered
 // so the table's scroll and sticky ancestors don't clip it.
 export function DescribedInfoIcon({ nodeId, source }: { nodeId: string; source: "iucn" | "col" }) {

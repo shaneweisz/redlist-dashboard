@@ -713,17 +713,48 @@ export function matchesBreakdownName(
 }
 
 /**
- * The species a remit holds by name whatever its other rules say (the seeds'
- * `also` rows, a genus or a species), as the end of the remit in words: named where they are few,
- * counted where they are many (the Freshwater Crustacean SG's 301 prawns).
- * describeFilter leaves them out.
+ * A remit as lists of names, each A to Z, for the correction email: what it
+ * covers by rank, what it leaves out, and the genera and species it holds by
+ * name whatever its other rules say (the seeds' `also` rows), counted where
+ * they are many (the Freshwater Crustacean SG's 301 prawns).
+ * Empty for a group of whole taxon groups (Mollusc SG).
  */
-export function alsoSpeciesText(filter: SpeciesFilter): string {
-  const genera = (filter.extraGenera ?? []).map(capitalizeSpeciesName);
-  const also = filter.extraSpeciesNames ?? [];
-  const species = also.length === 0 ? [] : also.length <= 6 ? also.map(capitalizeSpeciesName) : [`${also.length.toLocaleString()} species by name`];
-  const held = [...genera, ...species];
-  return held.length === 0 ? "" : `; also ${held.join(", ")}`;
+export function remitLists(filter: SpeciesFilter): { label: string; names: string[] }[] {
+  const sorted = (...lists: (string[] | undefined)[]) => lists.flatMap((l) => l ?? []).map(capitalizeSpeciesName).sort((a, b) => a.localeCompare(b));
+  const also = sorted(filter.extraSpeciesNames);
+  const covers = [
+    { label: "Classes", names: sorted(filter.classNames) },
+    { label: "Orders", names: sorted(filter.orderNames) },
+    { label: "Families", names: sorted(filter.families) },
+    { label: "Genera", names: sorted(filter.genera) },
+    { label: "Species", names: sorted(filter.speciesNames) },
+  ].filter((l) => l.names.length > 0);
+  if (covers.length === 0) return [];
+  return [
+    ...covers,
+    { label: "Also", names: [...sorted(filter.extraGenera), ...(also.length > 20 ? [`${also.length.toLocaleString()} species by name`] : also)] },
+    { label: "Excluding", names: sorted(filter.excludeClasses, filter.excludeOrders, filter.excludeFamilies, filter.excludeGenera, filter.excludeSpeciesNames) },
+  ].filter((l) => l.names.length > 0);
+}
+
+/**
+ * What a table of a group's species by `rank` can't show of its remit: the
+ * finer taxa it holds by name rather than as a whole row (`only`), and those
+ * left out of a row (`excludes`). Polar Bear SG's one genus is Ursus, but it holds
+ * only Ursus maritimus, which Bear SG's Ursus is without.
+ */
+export function remitExceptions(filter: SpeciesFilter, rank: FilterRank): { only: string[]; excludes: string[] } {
+  const finer = (byRank: [FilterRank | "species", string[] | undefined][]) => {
+    const order = ["class", "order", "family", "genus", "species"];
+    return [...new Set(byRank.flatMap(([r, names]) => (order.indexOf(r) > order.indexOf(rank) ? names ?? [] : [])))].map(capitalizeSpeciesName);
+  };
+  return {
+    only: finer([["order", filter.orderNames], ["family", filter.families], ["genus", filter.genera], ["genus", filter.extraGenera],
+      ["species", filter.speciesNames], ["species", filter.extraSpeciesNames]]),
+    excludes: finer([["order", filter.excludeOrders], ["family", filter.excludeFamilies], ["genus", filter.excludeGenera],
+      // A species is no part to speak of in an order or class (Shark SG's are old synonyms).
+      ["species", rank === "family" || rank === "genus" ? filter.excludeSpeciesNames : undefined]]),
+  };
 }
 
 /** One piece of a describeFilter() result: plain text, or a taxon name to link. */

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { LuArrowUpRight, LuChevronRight } from "react-icons/lu";
+import { LuArrowRight, LuChevronRight } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { Spinner } from "@/components/dashboard/parts";
 import { CategoryBadge } from "@/components/dashboard/species-columns";
@@ -104,7 +104,7 @@ function TaxonLine({ b, depth, open, scale, onToggle }: {
           <button type="button" onClick={() => openWithFilters(b.id)} title={`Open ${b.name}'s page, with these filters kept`}
             aria-label={`Open ${b.name}'s page`}
             className="p-1 rounded text-zinc-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-zinc-900 hover:bg-zinc-200/60 dark:hover:text-zinc-100 dark:hover:bg-zinc-700">
-            <LuArrowUpRight className="size-3.5" aria-hidden />
+            <LuArrowRight className="size-3.5" aria-hidden />
           </button>
         )}
       </span>

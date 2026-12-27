@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { alsoSpeciesText, findNode, matchesBreakdownName } from "../taxonomy-utils";
+import { findNode, matchesBreakdownName, remitLists } from "../taxonomy-utils";
 
 const row = (o: Partial<{ class_name: string; order_name: string; family: string; scientific_name: string }>) =>
   ({ class_name: null, order_name: null, family: null, scientific_name: null, ...o });
@@ -24,14 +24,22 @@ describe("matchesBreakdownName", () => {
   });
 });
 
-describe("alsoSpeciesText", () => {
-  it("names the species a remit holds by name, where they are few", () => {
-    // The Antelope SG is Bovidae, and three species of other families by name.
-    expect(alsoSpeciesText(findNode("ssc-antelope")!.filter)).toMatch(/^; also .*Antilocapra americana/);
+describe("remitLists", () => {
+  const lists = (id: string) => Object.fromEntries(remitLists(findNode(id)!.filter).map((l) => [l.label, l.names]));
+
+  it("lists what a group covers, holds by name and leaves out, each A to Z", () => {
+    const { Families, Also, Excluding } = lists("ssc-antelope");
+    expect(Families).toEqual(["Bovidae"]);
+    expect(Also).toEqual(["Antilocapra americana", "Camelus ferus", "Hyemoschus aquaticus"]);
+    expect(Excluding).toContain("Bison");
+    expect(Excluding).toEqual([...Excluding].sort());
   });
 
-  it("counts them where they are many, and says nothing where there are none", () => {
-    expect(alsoSpeciesText(findNode("ssc-freshwater-crustacean")!.filter)).toMatch(/^; also \d+ species by name$/);
-    expect(alsoSpeciesText(findNode("ssc-cat")!.filter)).toBe("");
+  it("counts the species held by name where they are many", () => {
+    expect(lists("ssc-freshwater-crustacean").Also).toEqual([expect.stringMatching(/^\d+ species by name$/)]);
+  });
+
+  it("is empty for a group of whole taxon groups", () => {
+    expect(lists("ssc-mollusc")).toEqual({});
   });
 });

@@ -80,6 +80,7 @@ interface Props {
    * its view toggle. null when there's no single selected row, or it hasn't
    * loaded yet. notEvaluated is null when the row has no CoL count. */
   onSelectedRow?: React.Dispatch<React.SetStateAction<SelectedRow | null>>;
+  onSelectedRowMissing?: (missing: boolean) => void;
   /** The taxon or sub-group row under the pointer (null on leaving it), so the
    *  triage can preview what clicking it would show. */
   onHoverTaxon?: (id: string | null) => void;
@@ -98,14 +99,14 @@ interface Props {
  * flat views' sections and the columns each have a hook (hooks/summary/); the
  * arithmetic is in lib/summary/; the rows are in ./summary/.
  */
-export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
+export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, selectedSubgroups, onToggleSubgroup, onNavigateToSubgroup, subgroupHref, fullTable = false, onReselect, disableAllSpecies, layoutMode, onLayoutModeChange, groupsView = "name", countryModeContent, countryPillsContent, countryMapCompact = false, countryScope, realmScope, realmModeContent, placeScoped = false, onSelectedRow, onSelectedRowMissing, onHoverTaxon, gbifRecordMode = DEFAULT_GBIF_RECORD_MODE, assessmentScope = null }: Props) {
   const scope = useSummaryScope({ layoutMode, placeScoped, countryScope, realmScope, assessmentScope });
   const { countryPart } = scope;
   const described = useDescribedSource();
   const { taxa, allTaxon, perTaxa, loading, error, retry } = useTaxaRows(scope, gbifRecordMode, described.describedSource);
   const multiSelect = useMultiSelectHold();
   const tree = useSummaryTree({ scope, gbifRecordMode, selectedTaxa, selectedSubgroups, fullTable });
-  useReportSelectedRow({ onSelectedRow, selectedTaxa, selectedSubgroups, subgroupData: tree.subgroupData, taxa, loading });
+  useReportSelectedRow({ onSelectedRow, onSelectedRowMissing, selectedTaxa, selectedSubgroups, subgroupData: tree.subgroupData, taxa, loading, pending: (id) => tree.isSummaryPending(id) === true });
 
   const form = summaryLayout({
     layoutMode, countryMapCompact, assessmentScope, countryPart, realmPart: scope.realmPart,

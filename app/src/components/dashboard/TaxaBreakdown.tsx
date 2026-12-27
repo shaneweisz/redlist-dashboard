@@ -25,7 +25,7 @@ export function taxaMatchesWidth(row: boolean): string {
   return row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full";
 }
 
-/** A header showing the filters stays in view while the charts under it
+/** A header stays in view (TaxonHeader's `pinned`) while the charts under it
  *  scroll, as the list's chips (which step aside for it) stayed at the top
  *  of the list. Not on a phone's single pane, where the list keeps its own.
  *  Over the charts' own floating controls and menus (the map's Map / List

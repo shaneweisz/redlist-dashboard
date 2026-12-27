@@ -17,11 +17,12 @@ import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
 import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
-import { RemitPanel } from "@/components/dashboard/RemitPanel";
+import { RemitPanel, RemitPending } from "@/components/dashboard/RemitPanel";
 import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { taxonRankName } from "@/lib/taxon-rank-name";
 import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
@@ -35,6 +36,14 @@ const PLACE_DESCRIBED_NOTE =
  *  branch so you can still switch back from that prompt.
  *  Shown for a searched species too: it opens beside its group, which this
  *  header describes. */
+// Says what is there, not where: some of these are groups' own sites, the rest their pages on iucn.org.
+const SourceLink = ({ url }: { url: string }) => (
+  <a href={url} target="_blank" rel="noopener noreferrer" title={`${new URL(url).hostname.replace(/^www\./, "")} (opens in a new tab)`}
+    className="block w-fit text-xs text-zinc-500 dark:text-zinc-400 underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100">
+    About this group
+  </a>
+);
+
 /** The view cards sit under the title; with `row` (a pane with the width),
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** Off in the charts' sheet, where the view switch and
@@ -43,13 +52,14 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   const {
     assessmentScope, placeCountries, placeHere, placeRealms, placeState, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
-    resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
+    resolveTaxonPhoto, selectedRow, selectedRowMissing, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
   // How # Described adds up, opened from the chip beside the name.
   const [explainOpen, setExplainOpen] = React.useState(false);
-  // A Specialist Group's remit and the species it holds, opened from the chip after it.
-  const [remitOpen, setRemitOpen] = React.useState(false);
+  // Opened from the pinned card, which it unpins: the account is up where the card belongs.
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { if (explainOpen && row) cardRef.current?.scrollIntoView({ block: "start" }); }, [explainOpen, row]);
   // Filters narrowing the list below the page's species: how many match (and,
   // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
   // One credited person as the filter: the page is theirs (PersonHeader).
@@ -62,7 +72,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   // bare bar and swapping the card in. Gives up once the species list is
   // in, for a selection the summary table never reports a row for.
   const singleSelection = selectedSubgroups.size === 1 || (selectedSubgroups.size === 0 && selectedTaxa.size === 1);
-  const rowPending = !selectedRow && singleSelection && !speciesListFetched;
+  // A group keeps it: its name is known, and its Remit is to come above the charts.
+  const pendingGroup = !selectedRow && singleSelection && isSpecialistGroup([...selectedSubgroups, ...selectedTaxa][0]);
+  const rowPending = pendingGroup || (!selectedRow && singleSelection && !speciesListFetched);
   // Theirs from the first frame: not the taxon's switch, then the person.
   if (person && (selectedRow || rowPending)) return <PersonHeader person={person} matches={taxaMatches} row={row} />;
   const inCard = !!selectedRow || rowPending;
@@ -179,16 +191,30 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
       className={inCard ? taxaMatchesWidth(row) : ""} />
   ) : views ? toggle : null;
   if (rowPending) {
+    // As the card will be, with what is known without the counts: nothing in it moves when they come.
+    const id = [...selectedIds][0];
+    const known = findNode(id);
     return (
+      <>
       <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
-            <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+            {pendingGroup && selectedRowMissing ? <TaxaIcon taxonId={id} size={36} />
+              : <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />}
           </div>
-          <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
+          <div className="min-w-0">
+            {known ? <div className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 break-words">{known.name}</div>
+              : <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />}
+            {taxonRankName(id) && <div className="h-5" />}
+            {known?.sourceUrl && <SourceLink url={known.sourceUrl} />}
+            {row && <div className="hidden @[40rem]:block mt-1.5 h-9 w-[21rem] max-w-full" />}
+          </div>
         </div>
+        <div className={`h-9 ${row ? "@[40rem]:hidden" : ""}`} />
         {switcher}
       </div>
+      {views && pendingGroup && !selectedRowMissing && <RemitPending nodeId={id} />}
+      </>
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
@@ -289,10 +315,12 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   const rankLine = taxonRank
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
+  const pinned = !!matches || (row && !(explainOpen && canExplain));
   return (
-    // Sticks while filtered, unless the Remit is open below it: a header that
-    // tall would cover the charts it is over.
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches && !remitOpen ? STICKY_HEADER : ""}`}>
+    <>
+    {/* Always in view across the charts, except with the long account of # Described open.
+        In a narrow column it is a third of the height: there only while filtered. */}
+    <div ref={cardRef} data-pinned-header={pinned || undefined} className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${pinned ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -319,16 +347,6 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             {/* In a place the page is the place's: it is the title, and the taxon the line under it (R15). */}
             <span data-header-title className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 min-w-0 break-words">{herePlace ?? selectedRow.name}</span>
-            {remit && (
-              <button type="button" aria-expanded={remitOpen} onClick={() => setRemitOpen((o) => !o)}
-                title={`${remitOpen ? "Hide" : "See"} what the group covers, and the species it holds by ${remit.rank}`}
-                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border transition-colors ${remitOpen
-                  ? "border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-                  : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"}`}>
-                Remit
-                <span aria-hidden="true" className={`inline-block text-[9px] transition-transform ${remitOpen ? "rotate-180" : ""}`}>▾</span>
-              </button>
-            )}
             {/* Under a region scope everything on the page is that region's
                 assessments: said on the card every taxon opens with, in the
                 words of the list's chip, so it can't be read as global. */}
@@ -360,17 +378,15 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
               {hereTotal != null && selectedRow.id !== "all" && <> · {hereTotal} species across all taxa</>}
             </div>
           ) : rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
-          {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
+          {/* A Specialist Group's own site or page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
           {sourceUrl && (
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
-              className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
-              IUCN page ↗
-            </a>
+            <SourceLink url={sourceUrl} />
           )}
           {/* Beside the view cards (a pane with the width) the bars are under the
               name. Filtered, neither: the bars count the whole page, and the
-              filters sit by the count they make, in its card. */}
-          {!matches && row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
+              filters sit by the count they make, in its card. Over a Remit they
+              keep their room, unseen, so the row just picked stays under the pointer. */}
+          {(!matches || remit) && row && bars(`hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full ${matches ? "invisible" : ""}`)}
         </div>
       </div>
       {/* In a column, across the card: beside the photo they would have no room. */}
@@ -380,7 +396,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {/* How # Described adds up from the two counts, each table under its count. */}
     {/* Not while filtered: its "described" line, the way to close it, gives way. */}
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
-    {remitOpen && remit && <RemitPanel nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} />}
     </div>
+    {/* A card of its own, so that the header can stick without it. */}
+    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} inSheet={!views} />}
+    </>
   );
 }

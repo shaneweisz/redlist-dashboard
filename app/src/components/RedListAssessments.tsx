@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { LuArrowRight, LuExternalLink, LuTrendingDown, LuTrendingUp } from "react-icons/lu";
+import { LuArrowRight, LuTrendingDown, LuTrendingUp } from "react-icons/lu";
 import { loadAssessment, type LoadedAssessment, type RedListAssessment } from "@/lib/redlist/assessment";
 import { sameAssessmentDate } from "@/lib/redlist/assessment-changes";
 import { CHANGE_PERIODS, formatValue, populationChange, trendName } from "@/lib/redlist/assessment-fields";
@@ -313,8 +313,8 @@ function AssessmentHeader({ detail, assessment, current, pending, url }: {
           <CategoryBadge code={category} named className="px-2 py-1 text-sm" />
           {criteria && <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{criteria}</span>}
           {extinct && <span className="text-xs font-medium text-red-700 dark:text-red-400">{extinct}</span>}
-          <a href={url} target="_blank" rel="noopener noreferrer" className={`ml-auto inline-flex items-center gap-1 text-xs hover:underline ${MUTED}`}>
-            IUCN Red List website <LuExternalLink aria-hidden className="h-3 w-3" />
+          <a href={url} target="_blank" rel="noopener noreferrer" className={`ml-auto text-xs hover:underline ${MUTED}`}>
+            IUCN Red List website
           </a>
         </div>
         {describeCriteria(criteria, date).map((line) => (
