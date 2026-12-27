@@ -48,8 +48,9 @@ export function RemitPending({ nodeId }: { nodeId: string }) {
  * themselves (summaries.ts's attachColCounts), so it adds up to the header's
  * three counts whatever the seeds' rules name. A count lists its species: the
  * list beside it narrows to that row, in the view the count is of. A
- * closed line until opened, so that the charts stay near; then every row, the
- * most assessed first, or by the column whose heading is pressed.
+ * closed line until opened, so that the charts stay near; then every row, A
+ * to Z, as the question is mostly whether a taxon is in it, or by the column
+ * whose heading is pressed.
  */
 export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeId: string; name: string; breakdown: GroupBreakdown; /** In the charts' sheet, opened for the charts: always closed to start with. */ inSheet?: boolean }) {
   const { viewMode, breakdownFilter, setBreakdownFilter, switchViewWithBreakdown } = useDashboard();
@@ -60,7 +61,7 @@ export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeI
     if (inSheet) return;
     try { window.localStorage.setItem(OPEN_KEY, open ? "0" : "1"); } catch { /* not kept */ }
   };
-  const [sort, setSort] = React.useState<Sort>("trueAssessed");
+  const [sort, setSort] = React.useState<Sort>("name");
   const [showNames, setShowNames] = React.useState(false);
   const bodyId = React.useId();
   const node = findNode(nodeId);
