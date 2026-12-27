@@ -115,7 +115,7 @@ Run in this order by `prebuild` (`app/package.json`):
 | `check-specialist-group-seeds.ts` | stops the build if the sync applied other Specialist Group rules than the repo's |
 | `fetch-duckdb-ext.ts` | vendors DuckDB's `httpfs` extension for Vercel's runtime |
 | `build-species-lists.ts`, `build-search-shards.ts`, `build-people-shards.ts`, `build-tree-children.ts` | pre-built species lists, search dropdown, its People suggestions and taxonomy tree in `app/public/prebuilt/<sync>/` |
-| `check-species-lists.ts`, `check-search-shards.ts`, `check-tree-children.ts` | by hand: prove each pre-built file answers like the live route it replaces |
+| `check-species-lists.ts`, `check-search-shards.ts`, `check-tree-children.ts` | by hand: prove each pre-built file answers like the live route it replaces (the search dropdown's: like the names it was built from, which are more than its route's) |
 
 ## narratives/
 

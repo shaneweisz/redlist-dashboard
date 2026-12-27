@@ -30,7 +30,7 @@ import { syncPath } from "../../src/lib/data/sync-layout";
 
 const brotli = promisify(zlib.brotliCompress);
 const APP_DIR = path.join(__dirname, "..", "..");
-/** Everything the build pre-builds, by sync: public/prebuilt/<sync>/{species-lists,search-shards,tree}/. */
+/** Everything the build pre-builds, by sync: public/prebuilt/<sync>/{species-lists-2,search-shards-2,people,tree}/. */
 const PREBUILT = path.join(APP_DIR, "public", "prebuilt");
 
 async function compress(json: string): Promise<Buffer> {

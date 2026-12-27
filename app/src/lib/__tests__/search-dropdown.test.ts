@@ -8,23 +8,27 @@ const species = (n: number) =>
 const taxon: TaxonSuggestion = { name: "Felidae", rank: "family", taxon: "felidae", nodeId: null };
 const group = { id: "ssc-cat", name: "Cat Specialist Group" };
 const person: PersonSuggestion = { name: "BirdLife International", roles: [] };
-const none = { startsName: true, taxa: [], groups: [], species: [], people: [], peopleAt: "place" as const, text: "q" };
+const none = { startsName: true, speciesLate: false, taxa: [], groups: [], species: [], people: [], peopleAt: "place" as const, text: "q" };
 const kinds = (items: ReturnType<typeof arrangeItems>) => [...new Set(items.map((i) => i.kind))];
 
 describe("arrangeItems", () => {
-  const all = { taxa: [taxon], groups: [group], species: species(2), people: [person], peopleAt: "place" as const, text: "q" };
+  const all = { taxa: [taxon], groups: [group], species: species(2), people: [person], peopleAt: "place" as const, text: "q", speciesLate: false };
 
   it("puts taxa and species first when the query starts a name", () => {
     expect(kinds(arrangeItems({ ...all, startsName: true }))).toEqual(["taxon", "group", "species", "person", "text"]);
   });
 
-  it("puts them last when it starts none", () => {
-    expect(kinds(arrangeItems({ ...all, startsName: false }))).toEqual(["group", "person", "text", "taxon", "species"]);
+  it("puts them after groups and assessors when it starts none", () => {
+    expect(kinds(arrangeItems({ ...all, startsName: false }))).toEqual(["group", "person", "taxon", "species", "text"]);
   });
 
-  it("moves no row when the route's taxa and species arrive", () => {
-    const before = arrangeItems({ ...all, startsName: false, taxa: [], species: [] });
-    const after = arrangeItems({ ...all, startsName: false, species: species(10) });
+  it("puts them last when they come late", () => {
+    expect(kinds(arrangeItems({ ...all, startsName: false, speciesLate: true }))).toEqual(["group", "person", "text", "taxon", "species"]);
+  });
+
+  it("moves no row when late taxa and species arrive", () => {
+    const before = arrangeItems({ ...all, startsName: false, speciesLate: true, taxa: [], species: [] });
+    const after = arrangeItems({ ...all, startsName: false, speciesLate: true, species: species(10) });
     expect(after.slice(0, before.length)).toEqual(before);
   });
 
@@ -35,10 +39,10 @@ describe("arrangeItems", () => {
   });
 
   it("puts late people under the rows showing, moving nothing", () => {
-    const wait = { ...none, startsName: false, peopleAt: "pending" as const };
+    const wait = { ...none, startsName: false, speciesLate: true, peopleAt: "pending" as const };
     const withPeople = arrangeItems({ ...wait, people: [person], peopleAt: "afterText" });
     expect(kinds(withPeople)).toEqual(["text", "person"]);
-    // The route's rows, later still, go under them.
+    // Species, later still, go under them.
     expect(kinds(arrangeItems({ ...wait, people: [person], peopleAt: "afterText", species: species(3) }))).toEqual(["text", "person", "species"]);
 
     for (const startsName of [true, false]) {
@@ -60,13 +64,13 @@ describe("arrangeItems", () => {
 });
 
 describe("highlightedIndex", () => {
-  const late = { ...none, startsName: false };
+  const late = { ...none, startsName: false, speciesLate: true };
 
   it("is the first match by default", () => {
     expect(highlightedIndex(arrangeItems({ ...late, people: [person] }), null, true, "ordered")).toBe(0);
   });
 
-  it("waits for the route when only the assessment-text row is there, then takes its first species", () => {
+  it("waits for a late lookup when only the assessment-text row is there, then takes its first species", () => {
     expect(highlightedIndex(arrangeItems(late), null, true, "ordered")).toBe(-1);
     expect(highlightedIndex(arrangeItems({ ...late, species: species(2) }), null, false, "ordered")).toBe(1);
   });

@@ -6,12 +6,12 @@
  *
  * - The query starts a species' or taxon's name: taxa, Specialist Groups, species,
  *   assessors, assessment text. All of these come from small static files.
- * - It starts none (an assessor, an institution, a synonym, a word inside a name):
- *   Specialist Groups, assessors, assessment text, then whatever taxa and species the
- *   route finds. That can take ~20 s cold, so they go last, where they move nothing.
+ * - It starts none (an assessor, an institution, an old name): Specialist Groups,
+ *   assessors, the species it is another name of, assessment text.
  *
- * The exception is a lookup still out after a second (a small file stalled or failed to
- * load): what it finds goes under the rows then showing, rather than hold back or move them.
+ * The exception is a lookup still out after a second (a small file stalled, or failed and
+ * left it to the route, ~20 s cold): what it finds goes under the rows then showing,
+ * rather than hold back or move them.
  */
 import type { SearchResult, TaxonSuggestion } from "@/lib/data/species-duckdb";
 import type { PersonSuggestion } from "./people-search";
@@ -32,13 +32,15 @@ export type PeopleAt = "place" | "pending" | "afterText" | "end";
 export function arrangeItems(found: {
   /** The query starts a species' or taxon's name. */
   startsName: boolean;
+  /** Taxa and species came, or are still to come, after the rest was shown. */
+  speciesLate: boolean;
   taxa: TaxonSuggestion[];
   groups: { id: string; name: string }[];
   species: SearchResult[];
   people: PersonSuggestion[];
   /**
    * Where people go: in their place, or, too late for it, under the assessment-text row
-   * (the route's rows still to come) or at the end. "pending" is late and not in yet.
+   * (late taxa and species still to come) or at the end. "pending" is late and not in yet.
    */
   peopleAt: PeopleAt;
   /** What the assessment-text row would search for; null for no row. */
@@ -55,7 +57,9 @@ export function arrangeItems(found: {
   const at = (where: PeopleAt) => (found.peopleAt === where ? people : []);
   const items = startsName
     ? [...taxa, ...groups, ...species, ...at("place"), ...text, ...at("afterText"), ...at("end")]
-    : [...groups, ...at("place"), ...text, ...at("afterText"), ...taxa, ...species, ...at("end")];
+    : found.speciesLate
+      ? [...groups, ...at("place"), ...text, ...at("afterText"), ...taxa, ...species, ...at("end")]
+      : [...groups, ...at("place"), ...taxa, ...species, ...text, ...at("afterText"), ...at("end")];
   // One row each: a species with no key can be found under two of its names.
   const seen = new Set<string>();
   return items.filter((it) => {
