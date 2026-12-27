@@ -22,7 +22,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * in all and New, where the name still has room); the
  * Not Evaluated list (described year, GBIF total, the literature totals); and
  * the wide list, in a window with the room (GBIF and OpenAlex as groups of
- * Total and New, BHL's total, and the criteria where there is more). BHL's New
+ * Total and New, BHL's Total, and the criteria where there is more). BHL's New
  * is only there to be sorted by: BHL holds little recent work, so a 0 says
  * little, and its site has no list by date for a count to link to. The Not
  * Evaluated list has the same columns at either width. A
@@ -70,6 +70,7 @@ export interface SpeciesColumn {
 export const COLUMN_GROUPS: Record<string, string> = {
   "GBIF records": "Records on GBIF; New: dated after the assessment date.",
   "OpenAlex papers": `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`,
+  "BHL": literatureColumnNote("bhl", DATA_VERSIONS.bhl),
 };
 
 /** The columns the standard list shows only when sorted by them. */
@@ -261,14 +262,14 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
         href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
     },
     {
-      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: "BHL",
+      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL" : undefined,
       title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: wide ? 3.5 : 4, align: "right", sort: "bhlWorks",
       cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
     },
     {
       // BHL has no search by date to link to.
-      key: "bhlNew", show: hasNew && sortField === "newBhl", heading: "New BHL", wrap: true,
-      title: "BHL works since the assessment date: sort", rem: 4.5, align: "right", sort: "newBhl",
+      key: "bhlNew", show: hasNew && sortField === "newBhl", heading: grouped ? "New" : "New BHL", group: grouped ? "BHL" : undefined, wrap: !grouped,
+      title: "BHL works since the assessment date: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "newBhl",
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
   ];

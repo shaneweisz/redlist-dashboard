@@ -88,6 +88,7 @@ describe("the wide list's columns", () => {
       expect(grouped).toBe(true);
       expect(columns.map((c) => c.key)).toEqual(WIDE);
       expect(columns.find((c) => c.key === "gbifNew")).toMatchObject({ heading: "New", group: "GBIF records" });
+      expect(columns.at(-1)).toMatchObject({ heading: "Total", group: "BHL" });
     }
   });
 
