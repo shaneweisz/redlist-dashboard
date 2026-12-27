@@ -83,15 +83,14 @@ export const CHIP_CARD = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border
  *  them. The pane is a `@container`: under 36rem (a phone, where two cards
  *  side by side leave no room for a bar beside its label) the cards stay one
  *  below the other; from there a row of three is two and one (the third
- *  taking its row) until the pane is 41.5rem wide (half a
- *  1400px window, less a scrollbar). Added to a `grid
+ *  taking its row) until the pane is 44rem wide. Added to a `grid
  *  grid-cols-1` of cards. */
 export const COMPACT_ROW = {
   2: "@[36rem]:!grid-cols-2",
-  3: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[41.5rem]:!grid-cols-3 @[41.5rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
+  3: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
   /** As 3, the first card wider until there is room to spare: the status
    *  chart's full names leave its bars none in an even third. */
-  status: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[41.5rem]:!grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] @[41.5rem]:[&>*:last-child:nth-child(odd)]:col-span-1 @[52rem]:!grid-cols-3",
+  status: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1 @[52rem]:!grid-cols-3",
 } as const;
 
 export const CHIP_CARD_TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20";

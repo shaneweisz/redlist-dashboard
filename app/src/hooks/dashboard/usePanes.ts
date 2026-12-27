@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useChartsSheet } from "@/hooks/dashboard/useChartsSheet";
 import { takeSearchArrival } from "@/components/SpeciesSearchBar";
-import { PANES_COLUMN_QUERY, PANES_HALF_QUERY } from "@/lib/dashboard/panes";
+import { PANES_COLUMN_QUERY, PANES_WIDE_LIST_QUERY } from "@/lib/dashboard/panes";
 import type { DashboardFiltersState } from "@/hooks/dashboard/useDashboardFilters";
 import type { DashboardSpeciesState } from "@/hooks/dashboard/useDashboardSpecies";
 
@@ -80,14 +80,14 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (selectedSpeciesKey == null || !takeSearchArrival(selectedSpeciesKey)) return;
     setSpeciesWide(true);
   }, [selectedSpeciesKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** With no species open the charts and the list have half the window each,
-   *  where it has the room, and the list its wide columns. */
-  const halfRoom = useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia(PANES_HALF_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
-    () => window.matchMedia(PANES_HALF_QUERY).matches,
+  /** With no species open, and a window with the room, the list has its wide
+   *  columns, in 45% of the window. */
+  const wideListRoom = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(PANES_WIDE_LIST_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(PANES_WIDE_LIST_QUERY).matches,
     () => true,
   );
-  const listWide = halfRoom && !panesSingle && selectedSpeciesKey == null;
+  const listWide = wideListRoom && !panesSingle && selectedSpeciesKey == null;
   /** A window with room for one pane: the list, with the charts as a sheet over it. */
   const singlePane = panesSingle;
   const sheet = useChartsSheet(panesSingle);

@@ -106,14 +106,14 @@ export function PanesLayout() {
     {
       id: "species",
       label: "Species",
-      // Half the window, where that has room for the wide list's columns.
+      // 45% of the window, where that has room for the wide list's columns.
       // Otherwise a column the list reads well in: two fifths of the window, within
       // room for a name beside its narrow columns and no more than leaves
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
       // more columns (the literature counts), and the room for them.
       width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
-        : listWide ? "50%"
+        : listWide ? "45%"
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.

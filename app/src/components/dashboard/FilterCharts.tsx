@@ -21,7 +21,7 @@ import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 /** The charts of a selected taxon, each a filter: the cards of the current
  *  view, then (for assessed species) the further ones. One card to a row in
  *  a narrow column, or with `rows` in rows of three and two (a `@container`
- *  narrower than 41.5rem has two and one, and one under 36rem has one card to
+ *  narrower than 44rem has two and one, and one under 36rem has one card to
  *  a row again). */
 export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   const {

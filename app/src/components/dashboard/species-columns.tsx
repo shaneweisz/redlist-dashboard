@@ -21,8 +21,10 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * Three lists from one: the standard list (category, date, GBIF records
  * in all and New, where the name still has room); the
  * Not Evaluated list (described year, GBIF total, the literature totals); and
- * the wide list, in half a window with the room (GBIF, OpenAlex and BHL as
- * groups of Total and New, and the criteria where there is more). The Not
+ * the wide list, in a window with the room (GBIF and OpenAlex as groups of
+ * Total and New, BHL's total, and the criteria where there is more). BHL's New
+ * is only there to be sorted by: BHL holds little recent work, so a 0 says
+ * little, and its site has no list by date for a count to link to. The Not
  * Evaluated list has the same columns at either width. A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
@@ -68,7 +70,6 @@ export interface SpeciesColumn {
 export const COLUMN_GROUPS: Record<string, string> = {
   "GBIF records": "Records on GBIF; New: dated after the assessment date.",
   "OpenAlex papers": `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`,
-  "BHL works": `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`,
 };
 
 /** The columns the standard list shows only when sorted by them. */
@@ -96,7 +97,7 @@ const PHONE_COLUMNS: { key: string; rem: number; heading?: string }[] = [
   { key: "openalex", rem: 5, heading: "OpenAlex" },
   { key: "openalexNew", rem: 6.5, heading: "New OpenAlex" },
   { key: "bhl", rem: 3.5, heading: "BHL" },
-  { key: "bhlNew", rem: 4.5, heading: "New BHL" },
+  { key: "bhlNew", rem: 4.5 },
   { key: "criteria", rem: 6 },
   { key: "assessments", rem: 6.5 },
   { key: "countries", rem: 5 },
@@ -140,7 +141,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const tight = useMediaQuery(TIGHT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY) && !wide;
   const criteriaRoom = useMediaQuery(PANES_CRITERIA_QUERY);
-  /** The literature's columns: in half a window, or by scrolling on a phone. */
+  /** The literature's columns: in a window with the room, or by scrolling on a phone. */
   const full = wide || phone;
   // The list can be sorted by a column it has no room for (chosen in the wide
   // list, or by a link): that one shows too, so its order can be read and
@@ -151,7 +152,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   // scope the wide list has the totals alone, as plain columns.
   const grouped = wide && hasNew;
   /** A column beyond the wide list's own: a place's records, or one only there to be sorted by. */
-  const extraColumn = !!placeState.filter || sortField === "countryCount" || sortField === "assessmentCount";
+  const extraColumn = !!placeState.filter || sortField === "countryCount" || sortField === "assessmentCount" || sortField === "newBhl";
   const roomForGbifNew = wide ? !extraColumn || criteriaRoom
     : selectedSpeciesKey == null && !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
   const showGbifNew = hasNew && (phone || sortField === "newGbif" || sortField2 === "newGbif" || roomForGbifNew);
@@ -177,7 +178,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       // The date on two lines, day and month over the year.
       key: "date", show: true, heading: isNewAssessments ? "Descr." : "Date",
       title: isNewAssessments ? "Sort by the year described" : "Sort by assessment date",
-      rem: 4, align: "right", sort: isNewAssessments ? "describedYear" : "year",
+      rem: wide && !isNewAssessments ? 3.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year",
       cell: (s) => {
         if (isNewAssessments) return s.described_year ?? DASH;
         if (!s.assessment_date || isNE(s)) return DASH;
@@ -260,14 +261,14 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
         href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
     },
     {
-      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
-      title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: grouped ? 3.5 : 4, align: "right", sort: "bhlWorks",
+      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: "BHL",
+      title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: wide ? 3.5 : 4, align: "right", sort: "bhlWorks",
       cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
     },
     {
       // BHL has no search by date to link to.
-      key: "bhlNew", show: hasNew && fullOrSort("newBhl"), heading: grouped ? "New" : "New BHL", group: grouped ? "BHL works" : undefined, wrap: !grouped,
-      title: "BHL works since the assessment date: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "newBhl",
+      key: "bhlNew", show: hasNew && sortField === "newBhl", heading: "New BHL", wrap: true,
+      title: "BHL works since the assessment date: sort", rem: 4.5, align: "right", sort: "newBhl",
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
   ];
@@ -281,12 +282,13 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const columns = shown.map(({ show: _show, ...d }, i): SpeciesColumn => {
     const next = shown[i + 1];
     const last = !next;
-    // A gap where one group (or the ungrouped columns) gives way to another.
+    // A gap where one group (or the ungrouped columns) gives way to another,
+    // half as wide in the wide list, whose names need the room.
     const gap = !last && (d.group ?? "") !== (next.group ?? "") && (d.group != null || next.group != null);
     return {
       ...d,
-      pad: last ? "pl-1 pr-3" : gap ? "pl-1 pr-5" : "px-1",
-      width: `${d.rem + (gap ? 1 : 0)}rem`,
+      pad: last ? "pl-1 pr-3" : gap ? (wide ? "pl-1 pr-3" : "pl-1 pr-5") : "px-1",
+      width: `${d.rem + (gap ? (wide ? 0.5 : 1) : 0)}rem`,
     };
   });
   const nameWidth = !phone ? undefined : isNewAssessments ? SCROLL_NAME_WIDTH : PHONE_NAME_WIDTH;
