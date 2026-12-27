@@ -210,6 +210,9 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
         above empty space — on a 13" laptop screen that leaves just the
         footer's first line visible without scrolling. WorldMap's own root
         is already `h-full flex flex-col` for exactly this.
+        Capped at 700px, about where the world fills the page's width:
+        taller, it only gained blank space above and below, and was cropped
+        at the sides.
         Scoped: the map shrinks to a small locator (an 18rem column, the
         picked countries' chips under it) beside a full-size table, sticky
         beside a taller one. Enlarged from its header
@@ -219,7 +222,7 @@ export default function TaxaSummary({ footerStart, onToggleTaxon, selectedTaxa, 
     {/* Realm view: the realm table, each realm opening into its taxa (RealmTable), in place of this table. */}
     {realmMode && <div className="mb-4">{realmModeContent}</div>}
     {countryMode && !countryPart && (
-      <div data-country-content className="flex flex-col flex-1 min-h-0 mb-4">{countryModeContent}</div>
+      <div data-country-content className="flex flex-col flex-1 min-h-0 max-h-[700px] mb-4">{countryModeContent}</div>
     )}
     {countryMode && !!countryPart && !countryMapCompact && (
       <div className={`grid grid-cols-1 ${countryGridCols} gap-4 mb-1.5`}>
