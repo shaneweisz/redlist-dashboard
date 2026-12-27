@@ -31,11 +31,13 @@ beforeAll(async () => {
     ].join(",\n")}
   ) t(name_lo, matched_name, name_kind, rank_name, id, scientific_name, common_name, assessed, col_id, taxon_group, category, class_name, order_name, family, gbif_georeferenced_records_count)) TO '${uri("name-index.parquet")}'`);
   await conn.run(`COPY (SELECT * FROM (VALUES
-    ('Felis concolorix', 2::BIGINT, NULL), ('Vetus xena', NULL, 'C1'), ('Vetus xena var. minor', NULL, 'C1'), ('Bursa bursa-pastoris', NULL, 'C1'), ('Hepatitis Z virus', NULL, 'C1'), ('Nova × mixta', NULL, 'C1'),
-    -- Only varieties: the nominate one's species comes first.
-    ('Solus tantum var. minor', 2, NULL), ('Solus tantum var. tantum', NULL, 'C1'),
-    -- One old name of several: the one that kept the epithet, then an assessed one.
-    ('Prior communis', NULL, 'C1'), ('Prior communis', 2, NULL), ('Prior commune', 3, NULL), ('Prior commune', 2, NULL)
+    ('Felis concolorix', 2::BIGINT, NULL), ('Felis concolorix var. minor', 2, NULL),
+    -- One old name of two species: the one that kept the epithet, in another gender, comes first.
+    ('Prior commune', 2, NULL), ('Prior commune', 3, NULL),
+    -- The own name of one species, and an old one of another.
+    ('Novus rara', 2, NULL),
+    -- Of a species awaiting assessment: left out.
+    ('Vetus xena', NULL, 'C1')
   ) t(synonym_name, sis_id, accepted_col_id)) TO '${uri("synonym-index.parquet")}'`);
   fs.mkdirSync(uri("species"));
   await conn.run(`COPY (SELECT * FROM (VALUES
@@ -58,27 +60,15 @@ describe("search_names", () => {
 });
 
 describe("other_names", () => {
-  it("holds old names and species in no index, not what the index has", async () => {
+  it("holds old names of assessed species, and species in no index, in order", async () => {
     const got = await rows("SELECT n, coalesce(row_key, 'sis-' || id) AS key, matched_synonym FROM other_names ORDER BY n, o");
     expect(got.map((r) => [r.n, r.key, r.matched_synonym])).toEqual([
-      ["bursa bursa pastoris", "col-C1", "Bursa bursa-pastoris"],
-      ["commune", "sis-3", "Prior commune"],
-      ["commune", "sis-2", "Prior commune"],
-      ["concolorix", "sis-2", "Felis concolorix"],
       ["felis concolorix", "sis-2", "Felis concolorix"],
-      ["hepatitis z virus", "col-C1", "Hepatitis Z virus"],
-      ["nova mixta", "col-C1", "Nova × mixta"],
-      // Not by "rara": "rarae", an epithet the index has, starts with it.
+      ["felis concolorix var. minor", "sis-2", "Felis concolorix var. minor"],
       ["novus rara", "mdd-9", null],
-      ["prior commune", "sis-3", "Prior commune"], // Sola communis kept it, in another gender
+      ["novus rara", "sis-2", "Novus rara"],
+      ["prior commune", "sis-3", "Prior commune"],
       ["prior commune", "sis-2", "Prior commune"],
-      ["prior communis", "sis-2", "Prior communis"],
-      ["prior communis", "col-C1", "Prior communis"],
-      ["solus tantum", "col-C1", "Solus tantum"],
-      ["solus tantum", "sis-2", "Solus tantum"],
-      ["solus tantum var. minor", "sis-2", "Solus tantum var. minor"],
-      ["tantum", "sis-2", "Solus tantum var. minor"],
-      ["vetus xena", "col-C1", "Vetus xena"], // not its variety: the name is there without
     ]);
   });
 });
