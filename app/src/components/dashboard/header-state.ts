@@ -86,7 +86,7 @@ export interface HeaderState {
 }
 
 export function useHeaderState(): HeaderState {
-  const { filtersBeyondTaxon, matchesPlace, placeHere, searchFilter, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading, error } = useDashboard();
+  const { filtersBeyondTaxon, matchesPlace, pageSpeciesCount, placeHere, searchFilter, sortedSpecies, taxaFilteredSpeciesBase, chartsLoading, error } = useDashboard();
   const here = useMemo(
     () => (placeHere && matchesPlace ? taxaFilteredSpeciesBase.filter(matchesPlace).length : null),
     [placeHere, matchesPlace, taxaFilteredSpeciesBase],
@@ -99,7 +99,7 @@ export function useHeaderState(): HeaderState {
   // view) narrows nothing.
   const narrowed = person
     ? !person.loading && sortedSpecies.length < personCount
-    : (!!filtersBeyondTaxon || !!searchFilter) && sortedSpecies.length < (here ?? taxaFilteredSpeciesBase.length);
+    : (!!filtersBeyondTaxon || !!searchFilter) && sortedSpecies.length < (here ?? pageSpeciesCount);
   const total = sortedSpecies.length;
   const failed = !!error && taxaFilteredSpeciesBase.length === 0;
   const matches = useMemo(() => (chartsLoading || failed ? null : { total, narrowed, here }), [chartsLoading, failed, narrowed, total, here]);

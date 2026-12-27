@@ -49,12 +49,11 @@ function SpeciesViewSwitch() {
  *  taxon) after them. The name filter has a pill here too: its field is the
  *  table's, and the scatter has none. Nothing when no filter is in force. */
 export function PaneFilterChips() {
-  const { assessmentScope, breakdownFilter, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, selectedSubgroups, singlePane } = useDashboard();
+  const { assessmentScope, clearFiltersKeepingTaxon, filtersBeyondTaxon, handleSearch, isNewAssessments, searchFilter, singlePane } = useDashboard();
   // Beside a header that shows them (and its Clear all), not twice.
   const inHeader = useHeaderShowsFilters();
-  // A region scope and a breakdown's narrowing are chips too, though not
-  // filters Clear all removes.
-  const narrowed = !!assessmentScope || (!!breakdownFilter && selectedSubgroups.has(breakdownFilter.nodeId));
+  // A region scope is a chip too, though not a filter Clear all removes.
+  const narrowed = !!assessmentScope;
   // The Awaiting view has a pill too, except where the switch under the list says it (ChartsBar).
   const viewPill = isNewAssessments && !singlePane;
   if (inHeader || (!filtersBeyondTaxon && !searchFilter && !viewPill && !narrowed)) return null;

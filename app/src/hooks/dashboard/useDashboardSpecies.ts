@@ -128,7 +128,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
   // the "true total" baseline the Country map tooltip shows alongside its fully
   // filtered count (see countryStatsForMapTotal below), since every memo past
   // this point narrows further.
-  const taxaFilteredSpeciesBase = useMemo(() => {
+  const pageSpecies = useMemo(() => {
     let filtered = assessedSpecies;
     // Species fetched per sub-group (new-assessments mode, or a Specialist Group) are the
     // sub-group's whatever taxon they sit under, so the speciesMatchesNode filter below is
@@ -159,8 +159,13 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
         Array.from(selectedSubgroups).some(sg => speciesMatchesNode(s, sg))
       );
     }
-    // Narrow to one breakdown row from a described-species popover (bd= URL param —
-    // see TaxaSummary.tsx's BreakdownList). Gated on the filter's own nodeId still
+    return filtered;
+  }, [assessedSpecies, selectedTaxa, selectedSubgroups, isNewAssessments]);
+  /** How many the page is of, before the Remit row below narrows it. */
+  const pageSpeciesCount = pageSpecies.length;
+  const taxaFilteredSpeciesBase = useMemo(() => {
+    let filtered = pageSpecies;
+    // Narrow to one row of the group's Remit (bd= URL param, see RemitPanel). Gated on the filter's own nodeId still
     // being selected: a stale bd= surviving a later, unrelated navigation (any
     // setSelectedSubgroups/setSelectedTaxa call resets it, but this is a second,
     // cheap line of defense) becomes inert instead of silently hiding every species.
@@ -177,7 +182,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
       }
     }
     return filtered.map((s) => inGbifMode(s, gbifRecordMode));
-  }, [assessedSpecies, gbifRecordMode, selectedTaxa, selectedSubgroups, isNewAssessments, breakdownFilter]);
+  }, [pageSpecies, gbifRecordMode, selectedSubgroups, breakdownFilter]);
 
   const resolvePhoto = useTaxonPhoto(taxaFilteredSpeciesBase, selectedRow, taxonRank, !placeList);
   // Whether the current selection's species list has been fetched at all —
@@ -440,7 +445,7 @@ export function useDashboardSpecies(input: DashboardFiltersState) {
 
   return {
     error, speciesLoading,
-    assessedSpecies, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched, listUrl,
+    assessedSpecies, pageSpeciesCount, taxaFilteredSpeciesBase, resolvePhoto, speciesListFetched, listUrl,
     taxaFilteredSpeciesNoPreview, matchesYearRangeFilter, matchesAssessmentYearFilter,
     describedYearBucket, matchesDescribedYearFilter, getSpeciesAssessors, getSpeciesReviewers,
     getSpeciesFacilitators, getSpeciesContributors, getSpeciesInstitutions,

@@ -357,8 +357,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           )}
           {/* Beside the view cards (a pane with the width) the bars are under the
               name. Filtered, neither: the bars count the whole page, and the
-              filters sit by the count they make, in its card. */}
-          {!matches && row && bars("hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full")}
+              filters sit by the count they make, in its card. Over a Remit they
+              keep their room, unseen, so the row just picked stays under the pointer. */}
+          {(!matches || remit) && row && bars(`hidden @[40rem]:grid mt-1.5 w-[21rem] max-w-full ${matches ? "invisible" : ""}`)}
         </div>
       </div>
       {/* In a column, across the card: beside the photo they would have no room. */}
