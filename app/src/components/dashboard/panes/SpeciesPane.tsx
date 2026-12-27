@@ -11,6 +11,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ListOptionsMenu } from "@/components/dashboard/panes/ListOptions";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
 import { SpeciesTree } from "@/components/dashboard/SpeciesTree";
+import { TaxaChips } from "@/components/dashboard/TaxaChips";
 import { TriagePanel } from "@/components/dashboard/Triage";
 
 /** Whether this view has a triage to switch to. */
@@ -96,7 +97,8 @@ export function RailFilterPills() {
 
 /** The species pane's header: how many species the filters leave; at its
  *  right the Table | Tree | Scatter switch and, beside an open species, the button
- *  that folds the list to a rail; under them, those filters. (The name filter is in the
+ *  that folds the list to a rail; under them, those filters and the taxa
+ *  the species are in. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
   const { error, selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
@@ -143,6 +145,7 @@ export function SpeciesPaneHeader() {
         )}
       </div>
       <PaneFilterChips />
+      <TaxaChips />
     </div>
   );
 }

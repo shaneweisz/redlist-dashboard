@@ -23,8 +23,7 @@ import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { taxonRankName } from "@/lib/taxon-rank-name";
-import { HeaderCard, TaxaCard } from "@/components/dashboard/HeaderCard";
-import { MatchFilters, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
+import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
 
@@ -197,7 +196,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     const known = findNode(id);
     return (
       <>
-      <HeaderCard pinned={false} className={`gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
+      <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
             {pendingGroup && selectedRowMissing ? <TaxaIcon taxonId={id} size={36} />
@@ -213,13 +212,13 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
         </div>
         <div className={`h-9 ${row ? "@[40rem]:hidden" : ""}`} />
         {switcher}
-      </HeaderCard>
+      </div>
       {views && pendingGroup && !selectedRowMissing && <RemitPending nodeId={id} />}
       </>
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
-  if (!selectedRow) return <>{switcher && <div>{switcher}</div>}<TaxaCard /></>;
+  if (!selectedRow) return switcher && <div>{switcher}</div>;
   // Taxon header, laid out like the single-species header: photo (or the
   // taxon's icon) and name on the left, the toggle on the right.
   const rootId = parseDynamicNodeId(selectedRow.id)?.rootId ?? selectedRow.id;
@@ -321,7 +320,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     <>
     {/* Always in view across the charts, except with the long account of # Described open.
         In a narrow column it is a third of the height: there only while filtered. */}
-    <HeaderCard cardRef={cardRef} data-pinned-header={pinned || undefined} pinned={pinned} className="gap-2">
+    <div ref={cardRef} data-pinned-header={pinned || undefined} className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${pinned ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -397,7 +396,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {/* How # Described adds up from the two counts, each table under its count. */}
     {/* Not while filtered: its "described" line, the way to close it, gives way. */}
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
-    </HeaderCard>
+    </div>
     {/* A card of its own, so that the header can stick without it. */}
     {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} inSheet={!views} />}
     </>
