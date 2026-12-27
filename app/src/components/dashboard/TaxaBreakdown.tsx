@@ -37,7 +37,8 @@ export function taxaMatchesWidth(row: boolean): string {
  *  background (a box-shadow: it paints only outside the card, where a layer
  *  inside its stacking context would cover the card's own top), so the charts
  *  scrolling under it never show through that gap. */
-export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[35] lg:shadow-[0_-6px_0_2px_var(--color-zinc-50),0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)] lg:dark:shadow-[0_-6px_0_2px_var(--color-zinc-950),0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)]";
+export const STICKY_HEADER = "lg:sticky lg:top-2 lg:z-[35]";
+export const STICKY_HEADER_SHADOW = "lg:shadow-[0_-6px_0_2px_var(--color-zinc-50),0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)] lg:dark:shadow-[0_-6px_0_2px_var(--color-zinc-950),0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)]";
 
 /**
  * "709 of 180,090 assessed", with the filters it is for under it, in a

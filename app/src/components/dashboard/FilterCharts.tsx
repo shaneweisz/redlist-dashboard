@@ -16,7 +16,6 @@ import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards"
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 import { PlaceCard } from "@/components/dashboard/PlaceCard";
-import { TaxaStrip } from "@/components/dashboard/TaxaStrip";
 import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -39,7 +38,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   } = useDashboard();
   return (
     <>
-    <TaxaStrip />
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW.status : ""}`}>
