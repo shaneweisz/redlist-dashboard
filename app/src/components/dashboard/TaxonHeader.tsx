@@ -48,6 +48,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   } = useDashboard();
   // How # Described adds up, opened from the chip beside the name.
   const [explainOpen, setExplainOpen] = React.useState(false);
+  // Opened from the pinned card, which it unpins: the account is up where the card belongs.
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { if (explainOpen && row) cardRef.current?.scrollIntoView({ block: "start" }); }, [explainOpen, row]);
   // Filters narrowing the list below the page's species: how many match (and,
   // on a page of several taxa, where), in the switch's place (TaxaBreakdown).
   // One credited person as the filter: the page is theirs (PersonHeader).
@@ -287,10 +290,12 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   const rankLine = taxonRank
     ? (selectedRow.name.startsWith(taxonRank.name) ? taxonRank.rank : <>{taxonRank.rank} <i>{taxonRank.name}</i></>)
     : null;
+  const pinned = !!matches || (row && !(explainOpen && canExplain));
   return (
     <>
-    {/* Sticks while filtered. */}
-    <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${matches ? STICKY_HEADER : ""}`}>
+    {/* Always in view across the charts, except with the long account of # Described open.
+        In a narrow column it is a third of the height: there only while filtered. */}
+    <div ref={cardRef} data-pinned-header={pinned || undefined} className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2 px-3 py-3 ${pinned ? STICKY_HEADER : ""}`}>
     <div className={`flex flex-col gap-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {taxonPhoto ? (
@@ -370,9 +375,8 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {/* Not while filtered: its "described" line, the way to close it, gives way. */}
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
     </div>
-    {/* A card of its own, so that the header can stick without it. Over the charts' sheet
-        it starts closed: the sheet was opened for the charts. */}
-    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} startOpen={views} />}
+    {/* A card of its own, so that the header can stick without it. */}
+    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} fold={!views} />}
     </>
   );
 }

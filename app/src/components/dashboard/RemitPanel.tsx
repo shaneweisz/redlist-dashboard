@@ -26,23 +26,20 @@ const DESCRIBED = `${NUM} hidden @[22rem]:block`;
 /** A count that lists its species when clicked. */
 const COUNT = `${NUM} rounded hover:underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100`;
 
-/** Whether the reader last left the panel open, for every group; null until they choose. */
-const OPEN_KEY = "remit-open";
-const keptOpen = () => { try { return window.localStorage.getItem(OPEN_KEY); } catch { return null; } };
-
 /**
  * A Specialist Group's remit: the species it holds by taxon, in a card of its
  * own under the taxon header. The table is counted from the species
  * themselves (summaries.ts's attachColCounts), so it adds up to the header's
  * three counts whatever the seeds' rules name. A count lists its species: the
  * list beside it narrows to that row, in the view the count is of. A to Z, as
- * the question it answers is whether a taxon is in it; a long one holds back its smaller taxa until asked,
- * so the charts stay near. No total: the header has it.
+ * the question it answers is whether a taxon is in it; a long one holds
+ * back its smaller taxa until asked, so the charts stay near. No total: the
+ * header has it.
  */
-export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: { nodeId: string; name: string; breakdown: GroupBreakdown; row: boolean; /** Until the reader has opened or closed one. */ startOpen?: boolean }) {
+export function RemitPanel({ nodeId, name, breakdown, row, fold = false }: { nodeId: string; name: string; breakdown: GroupBreakdown; row: boolean; /** Folded until asked: over the charts' sheet, which was opened for the charts. */ fold?: boolean }) {
   const { viewMode, breakdownFilter, setBreakdownFilter, switchViewWithBreakdown } = useDashboard();
-  // Rendered only once the group's counts are in, so never on the server.
-  const [open, setOpen] = React.useState(() => { const kept = keptOpen(); return kept ? kept === "1" : startOpen; });
+  const [unfolded, setUnfolded] = React.useState(false);
+  const open = !fold || unfolded;
   const [showNames, setShowNames] = React.useState(false);
   const [showAll, setShowAll] = React.useState(false);
   // The button pressed goes with the change: focus moves to the first row it opened, or back to it.
@@ -54,13 +51,11 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
     focusAfter.current = null;
   }, [showAll]);
   const bodyId = React.useId();
-  const toggleOpen = () => {
-    setOpen(!open);
-    try { window.localStorage.setItem(OPEN_KEY, open ? "0" : "1"); } catch { /* not kept */ }
-  };
   const node = findNode(nodeId);
   const catchAll = SEEDS.groups.some((g) => g.id === nodeId && g.catchAll);
   // The remit in words, for the correction email: the seeds' rules, and the species held by name whatever they say.
+  // "No / Other SSC Group" is what no remit covers.
+  const heading = catchAll ? "Taxa" : "Remit";
   const remitText = catchAll ? "the species no other Specialist Group listed with it holds"
     : node ? describeFilter(node.filter, nodeId).map((s) => s.text).join("") + alsoSpeciesText(node.filter) : "";
   const { rank, rest } = breakdown;
@@ -141,24 +136,30 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
       <span className={NUM}>{sum("neCount").toLocaleString()}</span>
     </div>
   );
+  const title = (
+    <>
+      <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{heading}</span>
+      <span className="hidden whitespace-nowrap @[22rem]:inline">{taxa(names)}</span>
+    </>
+  );
   return (
-    <section data-remit aria-label="Remit" className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+    <section data-remit aria-label={heading} className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
       <div className="flex items-baseline justify-between gap-3">
-        <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={toggleOpen}
-          className="group flex items-baseline gap-2 rounded text-left">
-          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Remit</span>
-          <span className="hidden whitespace-nowrap @[22rem]:inline">{taxa(names)}</span>
-          <LuChevronDown aria-hidden className={`size-3.5 self-center text-zinc-400 transition-transform group-hover:text-zinc-900 dark:group-hover:text-zinc-100 ${open ? "rotate-180" : ""}`} />
-        </button>
+        {fold ? (
+          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setUnfolded(!unfolded)} className="group flex items-baseline gap-2 rounded text-left">
+            {title}
+            <LuChevronDown aria-hidden className={`size-3.5 self-center text-zinc-400 transition-transform group-hover:text-zinc-900 dark:group-hover:text-zinc-100 ${open ? "rotate-180" : ""}`} />
+          </button>
+        ) : <div className="flex items-baseline gap-2">{title}</div>}
         {/* The reader most likely to spot a wrong remit is a member of the group:
             a draft email to the maintainer with the remit written out. */}
         {open && (
           <a href={buildBreakdownCorrectionMailto({ groupLabel: name, rankLabel: "", names: [], scopeText: remitText,
             pageUrl: typeof window !== "undefined" ? window.location.href : undefined })}
-            aria-label="Remit look wrong? Suggest a correction"
+            aria-label={catchAll ? undefined : "Remit look wrong? Suggest a correction"}
             className="inline-flex shrink-0 items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100">
             <FaFlag size={9} aria-hidden className="shrink-0" />
-            <span><span className="hidden @[26rem]:inline">Remit look wrong? </span>Suggest a correction</span>
+            <span>{!catchAll && <span className="hidden @[26rem]:inline">Remit look wrong? </span>}Suggest a correction</span>
           </a>
         )}
       </div>

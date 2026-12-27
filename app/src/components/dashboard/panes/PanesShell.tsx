@@ -63,7 +63,8 @@ export function PanesShell({ bar, sizes, slots, single = false, foot }: {
                       requestAnimationFrame(() => { if (el.isConnected && el.scrollTop === 0) el.scrollTop = top; });
                     }}
                     onScroll={(e) => scrolled.current.set(slot.id, e.currentTarget.scrollTop)}
-                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">{slot.render(size)}</div>
+                    /* Room for the pinned header (STICKY_HEADER) over what the keyboard moves to. */
+                    className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden lg:has-[[data-pinned-header]]:scroll-pt-40">{slot.render(size)}</div>
                 </>
               )}
             </section>
