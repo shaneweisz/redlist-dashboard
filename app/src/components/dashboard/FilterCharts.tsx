@@ -16,6 +16,7 @@ import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards"
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 import { PlaceCard } from "@/components/dashboard/PlaceCard";
+import { TaxaCard, useHasTaxaCard } from "@/components/dashboard/TaxaCard";
 import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -36,6 +37,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     rangeSelectDescribedYears, rangeSelectObsRanges, selectedCategories,
     selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey, showNewCounts,
   } = useDashboard();
+  const hasTaxa = useHasTaxaCard();
   return (
     <>
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
@@ -163,6 +165,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         rest (Threats, Literature, etc.) follow in AssessedFilterCards. */}
     {isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
+      {hasTaxa && <TaxaCard />}
       <CountryMapCard />
 
       {/* Year Described */}
@@ -231,10 +234,11 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* Country alongside the assessors/reviewers credits: always visible in
+    {/* Taxa, Country and the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[hasTaxa ? 3 : 2] : ""} gap-2`}>
+          {hasTaxa && <TaxaCard />}
           <CountryMapCard />
             <ReviewerChart
               data={creditChartData}
