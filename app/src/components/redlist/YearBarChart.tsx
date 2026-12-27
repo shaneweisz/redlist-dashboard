@@ -255,7 +255,8 @@ export default function YearBarChart({
             // Level labels on round years, at most ~7 of them
             ticks={data.filter(d => d.display !== undefined && d.display !== d.code || Number(d.code) % tickStep === 0).map(d => d.code)}
             tickFormatter={displayOf}
-            interval={0}
+            interval="preserveStart"
+            minTickGap={4}
             height={X_AXIS_HEIGHT}
           />
           <YAxis

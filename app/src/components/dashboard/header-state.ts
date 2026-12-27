@@ -113,9 +113,9 @@ export function useHeaderState(): HeaderState {
  * isn't drawn for.
  */
 export function useHeaderShowsFilters(): boolean {
-  const { onViewModeChange, selectedTaxa, layoutMode, selectedSpeciesKey, chartsFolded, listFolded, singlePane, chartsNarrow } = useDashboard();
+  const { onViewModeChange, selectedTaxa, layoutMode, selectedSpeciesKey, chartsFolded, listFolded, singlePane } = useDashboard();
   const { matches } = useHeaderState();
   if (!(onViewModeChange && selectedTaxa.size > 0 && !isScopeLayout(layoutMode))) return false;
-  const charts = paneSizes(selectedSpeciesKey != null, chartsFolded, listFolded, singlePane, chartsNarrow).charts;
+  const charts = paneSizes(selectedSpeciesKey != null, chartsFolded, listFolded, singlePane).charts;
   return (charts === "open" || charts === "narrow") && !!matches?.narrowed;
 }

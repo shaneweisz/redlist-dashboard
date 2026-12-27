@@ -7,7 +7,7 @@ import { CATEGORY_COLORS, categoryInk, categoryName, normalizeCategory } from "@
 import { explainCriteria } from "@/lib/criteria";
 import { HoverTooltip } from "@/components/redlist/tooltips";
 import { compactCount, type Species } from "@/lib/dashboard/values";
-import { PANES_COLUMN_MIN_WIDTH, PANES_MIN_WIDTH } from "@/lib/dashboard/panes";
+import { PANES_COLUMN_MIN_WIDTH, PANES_CRITERIA_QUERY, PANES_MIN_WIDTH } from "@/lib/dashboard/panes";
 import { sinceAssessmentStart } from "@/lib/gbif-records";
 import type { SortField } from "@/hooks/useFilterParams";
 import { LiteratureCount, REALM_CHIPS, TABLE_NUMBER_LINK } from "@/components/dashboard/parts";
@@ -21,22 +21,23 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * Three lists from one: the standard list (category, date, GBIF records
  * in all and New, where the name still has room); the
  * Not Evaluated list (described year, GBIF total, the literature totals); and
- * the wide list, with the charts narrowed (the assessment's facts, where the
- * species lives, and GBIF, OpenAlex and BHL as groups of Total and New). The
- * Not Evaluated list widens too, by its GBIF records' countries (no
- * assessment, so no facts and no New). A
+ * the wide list, in a window with the room (GBIF and OpenAlex as groups of
+ * Total and New, BHL's Total, and the criteria where there is more). BHL's New
+ * is only there to be sorted by: BHL holds little recent work, so a 0 says
+ * little, and its site has no list by date for a count to link to. The Not
+ * Evaluated list has the same columns at either width. A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
- * The standard list also shows the column it is sorted by, when that is one of
- * the wide list's. That one takes New GBIF's room. A place's list leaves
+ * Either list also shows the column it is sorted by, when that is one it
+ * leaves out (countries and times assessed are only ever there so). That one
+ * takes New GBIF's room, or in a wide list with room for them the criteria's. A place's list leaves
  * New out too (beside "GBIF here" it would confuse), and so does a list too
- * narrow for it: beside an open species, or in a window just wide enough for
- * panes. New is then there only when sorted by,
+ * narrow for it, in a window just wide enough for panes. New is then there only when sorted by,
  * first or second.
  *
  * On a phone either list gives the name a set width (`nameWidth`) and
  * scrolls sideways to the rest, the name staying put (`scroll`). The
- * assessed list has the wide list's columns there in an order of its own
+ * assessed list has every column there, in an order of its own
  * (PHONE_COLUMNS): the standard list's three first, narrow enough to show
  * unscrolled, and one heading row rather than groups.
  *
@@ -68,10 +69,10 @@ export interface SpeciesColumn {
 export const COLUMN_GROUPS: Record<string, string> = {
   "GBIF records": "Records on GBIF; New: dated after the assessment date.",
   "OpenAlex papers": `${literatureColumnNote("openalex", DATA_VERSIONS.openalex)} New: published after the assessment date.`,
-  "BHL works": `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} New: published after the assessment date.`,
+  "BHL": literatureColumnNote("bhl", DATA_VERSIONS.bhl),
 };
 
-/** The wide list's columns the standard one shows only when sorted by them. */
+/** The columns the standard list shows only when sorted by them. */
 const SORT_ONLY_FIELDS: ReadonlySet<SortField> = new Set(["assessmentCount", "countryCount", "openalexWorks", "newOpenalex", "bhlWorks", "newBhl"]);
 
 /** A phone's width: below Tailwind's sm. */
@@ -96,7 +97,7 @@ const PHONE_COLUMNS: { key: string; rem: number; heading?: string }[] = [
   { key: "openalex", rem: 5, heading: "OpenAlex" },
   { key: "openalexNew", rem: 6.5, heading: "New OpenAlex" },
   { key: "bhl", rem: 3.5, heading: "BHL" },
-  { key: "bhlNew", rem: 4.5, heading: "New BHL" },
+  { key: "bhlNew", rem: 4.5 },
   { key: "criteria", rem: 6 },
   { key: "assessments", rem: 6.5 },
   { key: "countries", rem: 5 },
@@ -139,42 +140,47 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const wide = listWide;
   const tight = useMediaQuery(TIGHT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY) && !wide;
-  /** Every column the list has: with the charts narrowed, or by scrolling on a phone. */
+  /** Columns closer together, where the name needs the room: in the wide list, and beside an open species. */
+  const close = wide || selectedSpeciesKey != null;
+  const criteriaRoom = useMediaQuery(PANES_CRITERIA_QUERY);
+  /** The literature's columns: in a window with the room, or by scrolling on a phone. */
   const full = wide || phone;
   // The list can be sorted by a column it has no room for (chosen in the wide
   // list, or by a link): that one shows too, so its order can be read and
   // changed.
   const fullOrSort = (field: SortField) => full || sortField === field;
   const hasNew = !assessmentScope && !isNewAssessments;
-  const showNew = full && hasNew;
   // Groups only where they have two columns: Total and New. Under a region
   // scope the wide list has the totals alone, as plain columns.
-  const grouped = showNew && !phone;
-  const roomForGbifNew = selectedSpeciesKey == null && !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
-  const showGbifNew = hasNew && (fullOrSort("newGbif") || sortField2 === "newGbif" || roomForGbifNew);
+  const grouped = wide && hasNew;
+  /** A column beyond the wide list's own: a place's records, or one only there to be sorted by. */
+  const extraColumn = !!placeState.filter || sortField === "countryCount" || sortField === "assessmentCount" || sortField === "newBhl";
+  const roomForGbifNew = wide ? !extraColumn || criteriaRoom
+    : !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
+  const showGbifNew = hasNew && (phone || sortField === "newGbif" || sortField2 === "newGbif" || roomForGbifNew);
   /** The standard list's one group, whenever it has New GBIF. */
   const gbifGrouped = showGbifNew && !phone;
   const gbifNew = (s: Species) => (isNE(s) || s.count_note === "unlinked" ? null : s.gbif_records_since_assessment);
   type Def = Omit<SpeciesColumn, "pad" | "width"> & { show: boolean };
   const defs: Def[] = [
     {
-      key: "category", show: !isNewAssessments, heading: wide ? "Category" : "Cat.", title: "Sort by category",
-      rem: wide ? 4.5 : 3, align: "center", sort: "category",
+      key: "category", show: !isNewAssessments, heading: "Cat.", title: "Sort by category",
+      rem: 3, align: "center", sort: "category",
       cell: (s) => {
         const criteria = s.criteria ?? speciesDetails[s.species_key]?.criteria;
         return <CategoryBadge s={s} criteria={criteria && !["DD", "LC", "NT", "EX", "EW", "NE"].includes(s.category) ? criteria : null} />;
       },
     },
     {
-      key: "criteria", show: full && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
+      key: "criteria", show: (phone || (wide && criteriaRoom && !extraColumn)) && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
       rem: 6, align: "left", text: true,
       cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : null,
     },
     {
       // The date on two lines, day and month over the year.
-      key: "date", show: true, heading: isNewAssessments ? (wide ? "Year described" : "Descr.") : wide ? "Assessment date" : "Date",
+      key: "date", show: true, heading: isNewAssessments ? "Descr." : "Date",
       title: isNewAssessments ? "Sort by the year described" : "Sort by assessment date",
-      rem: wide ? 5.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year", wrap: wide,
+      rem: close && !isNewAssessments ? 3.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year",
       cell: (s) => {
         if (isNewAssessments) return s.described_year ?? DASH;
         if (!s.assessment_date || isNE(s)) return DASH;
@@ -183,12 +189,12 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "assessments", show: fullOrSort("assessmentCount") && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
+      key: "assessments", show: (phone || sortField === "assessmentCount") && !isNewAssessments, heading: "Times assessed", title: "Times assessed for the Red List: sort",
       rem: 4.5, align: "right", sort: "assessmentCount", wrap: true,
       cell: (s) => s.assessment_count ?? DASH,
     },
     {
-      key: "realm", show: full && !isNewAssessments, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
+      key: "realm", show: phone && !isNewAssessments, heading: "Realm", title: "Terrestrial, freshwater or marine, as the assessment records it",
       rem: 3.5, align: "center",
       cell: (s) => {
         const realms = REALM_CHIPS.filter((r) => s.systems?.includes(r.value));
@@ -198,9 +204,9 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "countries", show: wide || (phone && !isNewAssessments) || sortField === "countryCount", heading: "Countries",
+      key: "countries", show: (phone && !isNewAssessments) || sortField === "countryCount", heading: "Countries",
       title: isNewAssessments ? "Vascular plants: countries it is native to, by WCVP. Other groups: countries its GBIF records are in. Sort by how many" : "Countries the assessment records it in: sort by how many",
-      rem: full ? 4 : 5, align: "right", sort: "countryCount",
+      rem: 5, align: "right", sort: "countryCount",
       cell: (s) => {
         const codes = s.countries ?? [];
         return codes.length
@@ -211,7 +217,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     {
       // Beside the total: how many of a species' records are in the place.
       key: "gbifHere", show: !!placeRecords, heading: gbifGrouped ? "Here" : "GBIF here", group: gbifGrouped ? "GBIF records" : undefined,
-      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: gbifGrouped ? 3.5 : 4.5, align: "right", sort: "placeGbif",
+      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: gbifGrouped ? 3.5 : 5, align: "right", sort: "placeGbif",
       cell: (s) => {
         const n = s.gbif_species_key != null ? placeRecords?.get(s.gbif_species_key) : undefined;
         if (n == null) return DASH;
@@ -257,13 +263,13 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
         href={literatureLinkHref(s, sinceAssessmentStart(s.assessment_date))} />,
     },
     {
-      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL works" : undefined,
-      title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: grouped ? 3.5 : 4, align: "right", sort: "bhlWorks",
+      key: "bhl", show: fullOrSort("bhlWorks") || isNewAssessments, heading: grouped ? "Total" : "BHL", group: grouped ? "BHL" : undefined,
+      title: `${literatureColumnNote("bhl", DATA_VERSIONS.bhl)} Sort`, rem: wide ? 3.5 : 4, align: "right", sort: "bhlWorks",
       cell: (s) => <LiteratureCount n={s.bhl_works} title={LITERATURE_LINK_NOTE.bhl} href={literatureSearchUrl("bhl", s.scientific_name)} />,
     },
     {
       // BHL has no search by date to link to.
-      key: "bhlNew", show: hasNew && fullOrSort("newBhl"), heading: grouped ? "New" : "New BHL", group: grouped ? "BHL works" : undefined, wrap: !grouped,
+      key: "bhlNew", show: hasNew && sortField === "newBhl", heading: grouped ? "New" : "New BHL", group: grouped ? "BHL" : undefined, wrap: !grouped,
       title: "BHL works since the assessment date: sort", rem: grouped ? 3.5 : 4.5, align: "right", sort: "newBhl",
       cell: (s) => <LiteratureCount n={s.bhl_works_since_assessment} title="" href={null} />,
     },
@@ -278,17 +284,18 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const columns = shown.map(({ show: _show, ...d }, i): SpeciesColumn => {
     const next = shown[i + 1];
     const last = !next;
-    // A gap where one group (or the ungrouped columns) gives way to another.
+    // A gap where one group (or the ungrouped columns) gives way to another,
+    // half as wide where the columns are closer together.
     const gap = !last && (d.group ?? "") !== (next.group ?? "") && (d.group != null || next.group != null);
     return {
       ...d,
-      pad: last ? "pl-1 pr-3" : gap ? "pl-1 pr-5" : "px-1",
-      width: `${d.rem + (gap ? 1 : 0)}rem`,
+      pad: last ? "pl-1 pr-3" : gap ? (close ? "pl-1 pr-3" : "pl-1 pr-5") : "px-1",
+      width: `${d.rem + (gap ? (close ? 0.5 : 1) : 0)}rem`,
     };
   });
   const nameWidth = !phone ? undefined : isNewAssessments ? SCROLL_NAME_WIDTH : PHONE_NAME_WIDTH;
   // The assessed list's heading is as tall without groups as with them. Were it
-  // shorter, opening a species (which drops New) would fit another row, page
+  // shorter, opening a species (which can drop the groups, as in a place) would fit another row, page
   // the list anew, and could leave that species off the page.
   const tallHead = hasNew && !phone;
   return { columns, wide, grouped: columns.some((c) => c.group != null), tallHead, scroll: phone, nameWidth };

@@ -30,9 +30,10 @@ describe("the narrow list's columns", () => {
     }
   });
 
-  it("leave New GBIF out beside an open species or a place's records, unless sorted by it", () => {
+  it("keep New GBIF beside an open species, and leave it out beside a place's records unless sorted by it", () => {
     const place = { placeState: { filter: {}, answer: { records: new Map() } } };
-    expect(columnsFor({ selectedSpeciesKey: 1 })).toMatchObject({ grouped: false, columns: [{ key: "category" }, { key: "date" }, { key: "gbif", heading: "GBIF" }] });
+    expect(keys({ selectedSpeciesKey: 1 })).toEqual(["category", "date", "gbif", "gbifNew"]);
+    expect(columnsFor({ ...place, selectedSpeciesKey: 1 })).toMatchObject({ grouped: false, columns: [{ key: "category" }, { key: "date" }, { key: "gbifHere" }, { key: "gbif", heading: "GBIF all" }] });
     expect(keys(place)).toEqual(["category", "date", "gbifHere", "gbif"]);
     // Nor while the place's records are on their way.
     expect(keys({ placeState: { filter: {}, answer: null } })).toEqual(["category", "date", "gbif"]);
@@ -76,14 +77,34 @@ describe("the narrow list's columns", () => {
 it("the heading is as tall with New GBIF as without it, so opening a species doesn't page the list anew", () => {
   expect(columnsFor({}).tallHead).toBe(true);
   expect(columnsFor({ selectedSpeciesKey: 1 }).tallHead).toBe(true);
+  expect(columnsFor({ selectedSpeciesKey: 1, placeState: { filter: {}, answer: null } })).toMatchObject({ grouped: false, tallHead: true });
   expect(columnsFor({ isNewAssessments: true }).tallHead).toBe(false);
 });
 
 describe("the wide list's columns", () => {
-  it("are the same whichever it is sorted by, the New ones in their groups", () => {
-    const { columns, grouped } = columnsFor({ listWide: true, sortField: "newGbif" });
-    expect(grouped).toBe(true);
-    expect(columns.map((c) => c.key)).toEqual(keys({ listWide: true }));
-    expect(columns.find((c) => c.key === "gbifNew")).toMatchObject({ heading: "New", group: "GBIF records" });
+  const WIDE = ["category", "date", "gbif", "gbifNew", "openalex", "openalexNew", "bhl"];
+  const WIDE_PLACE = ["category", "date", "gbifHere", "gbif", "openalex", "openalexNew", "bhl"];
+  it("are GBIF and OpenAlex in groups and BHL's total, the same whichever of them it is sorted by", () => {
+    for (const sortField of [null, "newGbif", "openalexWorks", "bhlWorks"]) {
+      const { columns, grouped } = columnsFor({ listWide: true, sortField });
+      expect(grouped).toBe(true);
+      expect(columns.map((c) => c.key)).toEqual(WIDE);
+      expect(columns.find((c) => c.key === "gbifNew")).toMatchObject({ heading: "New", group: "GBIF records" });
+      expect(columns.at(-1)).toMatchObject({ heading: "Total", group: "BHL" });
+    }
+  });
+
+  it("give New GBIF's room to a place's records or a column only there to be sorted by", () => {
+    const place = { listWide: true, placeState: { filter: {}, answer: { records: new Map() } } };
+    expect(keys(place)).toEqual(WIDE_PLACE);
+    expect(keys({ listWide: true, sortField: "countryCount" })).toEqual(["category", "date", "countries", "gbif", "openalex", "openalexNew", "bhl"]);
+    expect(keys({ ...place, sortField: "newGbif" })).toContain("gbifNew");
+    expect(keys({ listWide: true, sortField: "newBhl" })).toEqual(["category", "date", "gbif", "openalex", "openalexNew", "bhl", "bhlNew"]);
+  });
+
+  it("are the totals alone under a region scope, and the same as the narrow list's when Not Evaluated", () => {
+    expect(columnsFor({ listWide: true, assessmentScope: "Europe" })).toMatchObject({ grouped: false });
+    expect(keys({ listWide: true, assessmentScope: "Europe" })).toEqual(["category", "date", "gbif", "openalex", "bhl"]);
+    expect(keys({ listWide: true, isNewAssessments: true })).toEqual(keys({ isNewAssessments: true }));
   });
 });
