@@ -1,8 +1,8 @@
 /**
  * The panes layout's sizes, broad to specific: the charts that filter, the
  * species they leave, and one species while one is open. The species list is
- * a column. Until a species is open the charts have the rest: half the window
- * each, where that is room for the list's further columns; beside an open
+ * a column. Until a species is open the charts have the rest: three fifths of
+ * the window, or half with the list widened for its literature columns; beside an open
  * species the charts are one narrow column, or folded to a rail that only names
  * them, and the species has the rest, at the list's right. There the list
  * folds to a rail too, by itself; a species given the full width has both
@@ -24,12 +24,12 @@ export const PANES_QUERY = `(min-width: ${PANES_MIN_WIDTH}px)`;
  *  species; below it they are always the rail there. */
 export const PANES_COLUMN_MIN_WIDTH = 1280;
 export const PANES_COLUMN_QUERY = `(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`;
-/** Narrowest window the charts and the list share half and half: room in the
- *  list's half for the wide list's columns (three groups of two counts) and a
+/** Narrowest window where the list can widen to half: room in that
+ *  half for the wide list's columns (three groups of two counts) and a
  *  name, and in the charts' for three cards to a row. */
 export const PANES_HALF_MIN_WIDTH = 1400;
 export const PANES_HALF_QUERY = `(min-width: ${PANES_HALF_MIN_WIDTH}px)`;
-/** Narrowest window whose half has room for one more column, the criteria. */
+/** Narrowest window with room for one more column in the list, the criteria. */
 export const PANES_CRITERIA_MIN_WIDTH = 1600;
 export const PANES_CRITERIA_QUERY = `(min-width: ${PANES_CRITERIA_MIN_WIDTH}px)`;
 

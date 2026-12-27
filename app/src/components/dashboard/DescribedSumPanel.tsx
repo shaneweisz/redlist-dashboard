@@ -162,7 +162,7 @@ export function DescribedExplanation({ groups, row }: { groups: string[]; row: b
       </div>
       {listMatched && (
         // The tiles' own box (TaxonHeader's toggle: its width, padding and gap), so each table is under its count.
-        <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[22rem] @[46rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : ""}`}>
+        <div className={`grid grid-cols-1 gap-4 ${row ? "@[40rem]:grid-cols-2 @[40rem]:gap-1 @[40rem]:px-1 @[40rem]:w-[22rem] @[46rem]:w-[26rem] @[56rem]:w-[33rem] shrink-0" : ""}`}>
           <Table title={<>The {sum.assessed.toLocaleString()}, by match to {abbr}</>} lines={matched} total={total(matched)} totalLabel="Total"
             denom={sum.assessed} view="reassessments" dim={viewMode !== "reassessments"} {...props} />
           <Table title={<>The {sum.awaiting.toLocaleString()}, by CoL match for their GBIF records</>} lines={col} total={total(col)} totalLabel="Total"
