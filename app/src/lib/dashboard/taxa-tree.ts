@@ -162,7 +162,7 @@ const bySize = <R>(x: TaxonBranch<R>, y: TaxonBranch<R>) => y.rows.length - x.ro
  * species are in, largest first, and the levels passed through to reach it
  * while they held one taxon ("Squamata", where all of Cox's reptiles are).
  * `parts` is null where there is none, the species all being in one genus.
- * The tree starts here, and the Taxa chart is this level.
+ * The tree starts here, and the line of taxa over the charts is this level.
  */
 export function firstLevel<R extends TreeSpecies>(
   taxa: ReadonlySet<string>,

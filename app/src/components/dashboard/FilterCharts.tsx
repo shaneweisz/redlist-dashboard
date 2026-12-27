@@ -16,7 +16,7 @@ import { AssessedFilterCards } from "@/components/dashboard/AssessedFilterCards"
 import { LiteratureCard } from "@/components/dashboard/LiteratureCard";
 import { ChecklistCard } from "@/components/dashboard/ChecklistCard";
 import { PlaceCard } from "@/components/dashboard/PlaceCard";
-import { TaxaCard, useHasTaxaCard } from "@/components/dashboard/TaxaCard";
+import { TaxaStrip } from "@/components/dashboard/TaxaStrip";
 import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 
 /** The charts of a selected taxon, each a filter: the cards of the current
@@ -37,9 +37,9 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     rangeSelectDescribedYears, rangeSelectObsRanges, selectedCategories,
     selectedDescribedYears, setAssessorReviewerMode, setGbifChartKey, showNewCounts,
   } = useDashboard();
-  const hasTaxa = useHasTaxaCard();
   return (
     <>
+    <TaxaStrip />
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
@@ -165,7 +165,6 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
         rest (Threats, Literature, etc.) follow in AssessedFilterCards. */}
     {isNewAssessments && (
     <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
-      {hasTaxa && <TaxaCard />}
       <CountryMapCard />
 
       {/* Year Described */}
@@ -234,11 +233,10 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     </div>
     )}
 
-    {/* Taxa, Country and the assessors/reviewers credits: always visible in
+    {/* Country alongside the assessors/reviewers credits: always visible in
         reassessments mode, directly below Charts row 1. */}
     {!isNewAssessments && (
-        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[hasTaxa ? 3 : 2] : ""} gap-2`}>
-          {hasTaxa && <TaxaCard />}
+        <div className={`grid grid-cols-1 ${rows ? COMPACT_ROW[2] : ""} gap-2`}>
           <CountryMapCard />
             <ReviewerChart
               data={creditChartData}
