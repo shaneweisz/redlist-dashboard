@@ -3,7 +3,7 @@
 import { ListFailedPanel } from "@/components/dashboard/ListFailedPanel";
 import { PlaceFailedPanel } from "@/components/dashboard/PlaceFailedPanel";
 import { useRef } from "react";
-import { LuChartBar, LuChevronsLeft, LuChevronsRight, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import { LuChartBar, LuList, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { TaxonHeader } from "@/components/dashboard/TaxonHeader";
 import { FilterCharts } from "@/components/dashboard/FilterCharts";
@@ -66,8 +66,8 @@ function ChartsRailTaxon() {
  */
 export function PanesLayout() {
   const {
-    canNarrowCharts, chartsSheetOpen, chartsFoldable, chartsFolded, chartsNarrow, isNewAssessments, listFolded, neTooLarge, selectedSpeciesKey, setChartsFolded,
-    setChartsNarrow, setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered, placeState,
+    chartsSheetOpen, chartsFoldable, chartsFolded, isNewAssessments, listFolded, listWide, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered, placeState,
     error, findSpecies, taxaFilteredSpeciesBase,
   } = useDashboard();
   const speciesOpen = selectedSpeciesKey != null;
@@ -90,21 +90,8 @@ export function PanesLayout() {
       ),
       render: (size) => (
         <div className="@container relative p-2 space-y-2">
-          {/* With no species open the charts' own choice, in the header
-              card's corner: one column, the list having the rest and its
-              wide columns, or back to the width. Only where the wide list
-              can show. */}
-          {!speciesOpen && canNarrowCharts && (
-            <button type="button" data-charts-narrow={size === "narrow" ? "widen" : "narrow"}
-              onClick={() => setChartsNarrow(size !== "narrow")}
-              title={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
-              aria-label={size === "narrow" ? "Widen the charts" : "Narrow the charts: more columns in the species list"}
-              className={`absolute z-40 top-3.5 right-3.5 ${CORNER}`}>
-              {size === "narrow" ? <LuChevronsRight className="w-3.5 h-3.5" aria-hidden /> : <LuChevronsLeft className="w-3.5 h-3.5" aria-hidden />}
-            </button>
-          )}
           {/* Beside an open species the column's way to the rail, in the
-              same corner. */}
+              header card's corner. */}
           {size === "narrow" && speciesOpen && (
             <button type="button" data-charts-fold onClick={() => setChartsFolded(true)}
               title="Fold the charts to a rail" aria-label="Fold the charts to a rail" className={`absolute z-40 top-3.5 right-3.5 ${CORNER}`}>
@@ -119,14 +106,14 @@ export function PanesLayout() {
     {
       id: "species",
       label: "Species",
-      // A column the list reads well in: two fifths of the window, within
+      // 45% of the window, where that has room for the wide list's columns.
+      // Otherwise a column the list reads well in: two fifths of the window, within
       // room for a name beside its narrow columns and no more than leaves
       // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
-      // more columns (the literature counts), and the room for them. With
-      // the charts narrowed and no species open, the rest.
+      // more columns (the literature counts), and the room for them.
       width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
-        : chartsNarrow ? undefined
+        : listWide ? "45%"
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.
@@ -186,7 +173,7 @@ export function PanesLayout() {
       {/* Under the sheet: seen, not used. */}
       <div className="contents" inert={sheetOpen}>
         <PanesShell bar={<PanesBar />} foot={singlePane && !speciesOpen ? <ChartsBar buttonRef={chartsButton} /> : null} single={singlePane}
-          sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane, chartsNarrow)} slots={slots} />
+          sizes={paneSizes(speciesOpen, chartsFolded, listFolded, singlePane)} slots={slots} />
       </div>
       {sheetOpen && <ChartsSheet openerRef={chartsButton} scrollTopRef={sheetScrollTop} />}
     </>

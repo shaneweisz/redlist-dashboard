@@ -40,13 +40,4 @@ describe("the width queries", () => {
     // Folds are a wide window's: they change nothing here.
     expect(paneSizes(true, true, true, true)).toEqual({ charts: "absent", species: "absent", one: "open" });
   });
-
-  it("narrows the charts to a column with no species open, and only then", () => {
-    expect(paneSizes(false, false, false, false, true)).toEqual({ charts: "narrow", species: "open", one: "absent" });
-    // Beside an open species the column or the rail is the fold's to say.
-    expect(paneSizes(true, false, false, false, true)).toEqual({ charts: "narrow", species: "open", one: "open" });
-    expect(paneSizes(true, true, false, false, true)).toEqual({ charts: "rail", species: "open", one: "open" });
-    // One pane at a time: the charts are a sheet, not a pane.
-    expect(paneSizes(false, false, false, true, true)).toEqual({ charts: "absent", species: "open", one: "absent" });
-  });
 });

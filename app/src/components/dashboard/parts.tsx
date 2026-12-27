@@ -88,6 +88,9 @@ export const CHIP_CARD = "flex flex-col gap-1.5 bg-white dark:bg-zinc-900 border
 export const COMPACT_ROW = {
   2: "@[36rem]:!grid-cols-2",
   3: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-3 @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1",
+  /** As 3, the first card wider until there is room to spare: the status
+   *  chart's full names leave its bars none in an even third. */
+  status: "@[36rem]:!grid-cols-2 @[36rem]:[&>*:last-child:nth-child(odd)]:col-span-2 @[44rem]:!grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] @[44rem]:[&>*:last-child:nth-child(odd)]:col-span-1 @[52rem]:!grid-cols-3",
 } as const;
 
 export const CHIP_CARD_TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100 shrink-0 w-20";

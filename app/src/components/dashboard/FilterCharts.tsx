@@ -40,7 +40,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     <>
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
+    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW.status : ""}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">

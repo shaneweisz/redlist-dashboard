@@ -22,7 +22,7 @@ export function openWithFilters(id: string) {
 /** The card's width in the header: the switch's, where it was. `row`: a
  *  pane with the width for it beside the name. */
 export function taxaMatchesWidth(row: boolean): string {
-  return row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full";
+  return row ? "w-full @[40rem]:w-[22rem] @[46rem]:w-[26rem] @[56rem]:w-[33rem] shrink-0" : "w-full";
 }
 
 /** A header stays in view (TaxonHeader's `pinned`) while the charts under it

@@ -67,7 +67,7 @@ export function PersonHeader({ person, matches, row }: { person: Person; matches
   // name says it instead.
   const cards = several && !loading && !narrowed && (
     <div role="group" aria-label="Credit line"
-      className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${row ? "w-full @[40rem]:w-[26rem] @[52rem]:w-[33rem] shrink-0" : "w-full"}`}>
+      className={`flex gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/70 text-sm ${row ? "w-full @[40rem]:w-[22rem] @[46rem]:w-[26rem] @[56rem]:w-[33rem] shrink-0" : "w-full"}`}>
       {summary.roles.map(({ role: r, count: n }) => {
         const selected = r === role;
         const body = (
