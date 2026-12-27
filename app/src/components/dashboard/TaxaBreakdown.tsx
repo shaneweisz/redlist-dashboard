@@ -7,8 +7,8 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { dashboardHref, parseParams, SPECIES_SCOPED_RESET, taxaSelectionForNode } from "@/lib/filter-params";
 
-/** The URL as it is, on one of the taxa the list is split into (a chip of the
- *  Taxa line, a row of the tree): every filter kept, the list's name filter
+/** The URL as it is, on one of the taxa the list is split into (a chip of
+ *  TaxaChips, a row of the tree): every filter kept, the list's name filter
  *  too, as the taxon's count is of what it leaves. Only what describes this
  *  page (an open species) is dropped. */
 export function hrefWithFilters(search: string, id: string): string {
