@@ -15,7 +15,8 @@ const LANDING: ReadonlySet<string> = new Set(TAXONOMY_VIEWS.default.roots);
 
 /**
  * Which of the landing page's taxa the species listed are in, over the list,
- * the largest first: one pressed goes to it, the filters kept. One row, which
+ * the largest first: one pressed goes to it, the filters kept, so each ends in a
+ * chevron, as the charts' chips, which filter in place, don't. One row, which
  * scrolls; for a mouse, with a pair of arrows after it.
  *
  * Only on a page of several of them: All species, in a country or not, or
@@ -87,6 +88,7 @@ function Row() {
               <TaxaIcon taxonId={b.id} size={11} className="shrink-0" style={{ color: b.color }} />
               <span>{b.name}</span>
               {count(b.rows.length)}
+              <LuChevronRight aria-hidden className="-mr-0.5 size-3 shrink-0 text-zinc-400 dark:text-zinc-500" />
             </button>
           ))}
       </div>
