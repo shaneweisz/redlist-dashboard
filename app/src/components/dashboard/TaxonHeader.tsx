@@ -17,11 +17,12 @@ import { isScopeLayout } from "@/hooks/useFilterParams";
 import { REALMS } from "@/lib/realms";
 
 import { DescribedExplanation } from "@/components/dashboard/DescribedSumPanel";
-import { RemitPanel } from "@/components/dashboard/RemitPanel";
+import { RemitPanel, RemitPending } from "@/components/dashboard/RemitPanel";
 import { REALM_TREE_NOTE } from "@/components/dashboard/RealmTable";
 import { neCountNote } from "@/lib/dashboard/values";
 import { ALL_TAXON_GROUPS } from "@/config/taxonomy-groups";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { taxonRankName } from "@/lib/taxon-rank-name";
 import { MatchFilters, STICKY_HEADER, TaxaMatches, taxaMatchesWidth } from "@/components/dashboard/TaxaBreakdown";
 import { PersonHeader } from "@/components/dashboard/PersonHeader";
 import { useHasAwaiting, useHeaderState } from "@/components/dashboard/header-state";
@@ -35,6 +36,13 @@ const PLACE_DESCRIBED_NOTE =
  *  branch so you can still switch back from that prompt.
  *  Shown for a searched species too: it opens beside its group, which this
  *  header describes. */
+const SourceLink = ({ url }: { url: string }) => (
+  <a href={url} target="_blank" rel="noopener noreferrer"
+    className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
+    IUCN page
+  </a>
+);
+
 /** The view cards sit under the title; with `row` (a pane with the width),
  *  larger and beside the title once the card's `@container` is 40rem wide. */
 export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** Off in the charts' sheet, where the view switch and
@@ -43,7 +51,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   const {
     assessmentScope, placeCountries, placeHere, placeRealms, placeState, realmAwaiting, layoutMode, neNoteOpen, neNoteRef, onViewModeChange,
     handleOutdatedClick, isOutdatedSelected,
-    resolveTaxonPhoto, selectedRow, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
+    resolveTaxonPhoto, selectedRow, selectedRowMissing, selectedSubgroups, selectedTaxa, setNeNoteOpen, speciesListFetched,
     taxonRank, viewMode,
   } = useDashboard();
   // How # Described adds up, opened from the chip beside the name.
@@ -63,7 +71,9 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
   // bare bar and swapping the card in. Gives up once the species list is
   // in, for a selection the summary table never reports a row for.
   const singleSelection = selectedSubgroups.size === 1 || (selectedSubgroups.size === 0 && selectedTaxa.size === 1);
-  const rowPending = !selectedRow && singleSelection && !speciesListFetched;
+  // A group keeps it: its name is known, and its Remit is to come above the charts.
+  const pendingGroup = !selectedRow && singleSelection && isSpecialistGroup([...selectedSubgroups, ...selectedTaxa][0]);
+  const rowPending = pendingGroup || (!selectedRow && singleSelection && !speciesListFetched);
   // Theirs from the first frame: not the taxon's switch, then the person.
   if (person && (selectedRow || rowPending)) return <PersonHeader person={person} matches={taxaMatches} row={row} />;
   const inCard = !!selectedRow || rowPending;
@@ -180,16 +190,31 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
       className={inCard ? taxaMatchesWidth(row) : ""} />
   ) : views ? toggle : null;
   if (rowPending) {
+    // As the card will be, with what is known without the counts: nothing in it moves when they come.
+    const id = [...selectedIds][0];
+    const known = findNode(id);
     return (
+      <>
       <div className={`bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-3 px-3 py-3 ${row ? "@[40rem]:flex-row @[40rem]:items-center" : ""}`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded flex items-center justify-center flex-shrink-0">
-            <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />
+            {pendingGroup && selectedRowMissing ? <TaxaIcon taxonId={id} size={36} />
+              : <span className="inline-block animate-spin h-5 w-5 border-2 border-zinc-400 border-t-transparent rounded-full" aria-label="Loading" />}
           </div>
-          <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
+          <div className="min-w-0">
+            {known ? <div className="font-semibold text-lg text-zinc-900 dark:text-zinc-100 break-words">{known.name}</div>
+              : <div className="h-5 w-32 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />}
+            {taxonRankName(id) && <div className="h-5" />}
+            {known?.sourceUrl && <SourceLink url={known.sourceUrl} />}
+            {row && <div className="hidden @[40rem]:block mt-1.5 h-9 w-[21rem] max-w-full" />}
+          </div>
         </div>
+        <div className={`h-9 ${row ? "@[40rem]:hidden" : ""}`} />
         {switcher}
       </div>
+      {/* Its Remit, whose length isn't known, comes above the charts: they wait below the fold for it, not to be pushed down. */}
+      {views && pendingGroup && !selectedRowMissing && <div className="h-screen"><RemitPending /></div>}
+      </>
     );
   }
   // No single selected row (a multi-select) → just the toggle, full width.
@@ -355,10 +380,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
           ) : rankLine && <div className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{rankLine}</div>}
           {/* A Specialist Group's own page at IUCN (the groups table's rows used to carry it as an ⓘ). */}
           {sourceUrl && (
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
-              className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
-              IUCN page
-            </a>
+            <SourceLink url={sourceUrl} />
           )}
           {/* Beside the view cards (a pane with the width) the bars are under the
               name. Filtered, neither: the bars count the whole page, and the
@@ -376,7 +398,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
     </div>
     {/* A card of its own, so that the header can stick without it. */}
-    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} row={row} fold={!views} />}
+    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} fold={!views} />}
     </>
   );
 }

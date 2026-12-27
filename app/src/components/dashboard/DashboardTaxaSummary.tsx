@@ -25,7 +25,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
     filters, gbifRecordMode, handleCountryDrilldown, handleCountryRemove, handleRegionsChange, handleToggleTaxon,
     hoverCountry, hoverTaxon, isNewAssessments, layoutMode, mapSortDirection, mapSortKey, mapViewMode,
     navigateToTaxonSubgroup, openRealmTaxon, selectedCountries, selectedSubgroups, selectedTaxa,
-    setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow,
+    setCountryLandingFailed, setLayoutMode, setMapSort, setMapViewMode, setSelectedRow, setSelectedRowMissing,
     selectedSystems, setSelectedSystems, skipClearOnTaxaChangeRef, toggleSubgroup, triageHoverOn,
   } = useDashboard();
 
@@ -160,6 +160,7 @@ export function DashboardTaxaSummary({ fullTable = false, onReselect, layoutOver
           }} />
       )}
       onSelectedRow={setSelectedRow}
+      onSelectedRowMissing={setSelectedRowMissing}
       onHoverTaxon={hoverTaxon}
       onToggleSubgroup={toggleSubgroup}
       subgroupHref={(taxonId, subgroupId) => dashboardHref(openSubgroupStep(filters, taxonId, subgroupId))}

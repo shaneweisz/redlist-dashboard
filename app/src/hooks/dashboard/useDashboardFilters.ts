@@ -32,6 +32,8 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
   // The selected taxon row (name + counts), reported by TaxaSummary, for the
   // taxon header beside the wide toggle.
   const [selectedRow, setSelectedRow] = useState<SelectedRow | null>(null);
+  /** No row is coming for the selection: its counts failed, or have none for it. */
+  const [selectedRowMissing, setSelectedRowMissing] = useState(false);
   // The toggle's ⓘ note, opened by tap; any tap elsewhere closes it.
   const [neNoteOpen, setNeNoteOpen] = useState(false);
   const neNoteRef = useRef<HTMLSpanElement>(null);
@@ -661,7 +663,7 @@ export function useDashboardFilters({ viewMode = "reassessments", onViewModeChan
 
   return {
     panesActive, panesSingle, placeCountries, placeRealms, placeHere, realmAwaiting, placeAwaiting, goToCountries, goToRealms, leaveRealm, changeRealms, leavePlace, changePlace, originLayout, toggleSubgroup, clearAllFilters,
-    viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, neNoteOpen, setNeNoteOpen,
+    viewMode, onViewModeChange, switchViewWithMatch, switchViewWithBreakdown, isNewAssessments, selectedRow, setSelectedRow, selectedRowMissing, setSelectedRowMissing, neNoteOpen, setNeNoteOpen,
     neNoteRef, taxonRank, dataAsOf, layoutMode, setLayoutMode, navigateToTaxonSubgroup, openRealmTaxon,
     exitLayoutModeForTaxon, returnToLayoutMode, enterCountryDrilldown, selectedTaxa, setSelectedTaxa,
     selectedSubgroups, setSelectedSubgroups, selectedCategories, setSelectedCategories, selectedYearRanges,

@@ -5,15 +5,19 @@ import type { SelectedRow, SubGroupSummary, TaxonSummary } from "@/lib/summary/t
 /**
  * Reports the selected row (lib/summary/rows.ts's selectedRowOf) to the page,
  * for its taxon header. Reported as primitives so the effect only fires when
- * something actually changes.
+ * something actually changes. `onSelectedRowMissing`: whether the counts are in
+ * without a row for the selection, or failed, so that none is to be waited for.
  */
-export function useReportSelectedRow({ onSelectedRow, selectedTaxa, selectedSubgroups, subgroupData, taxa, loading }: {
+export function useReportSelectedRow({ onSelectedRow, onSelectedRowMissing, pending, selectedTaxa, selectedSubgroups, subgroupData, taxa, loading }: {
   onSelectedRow?: Dispatch<SetStateAction<SelectedRow | null>>;
   selectedTaxa: Set<string>;
   selectedSubgroups: Set<string>;
   subgroupData: Record<string, SubGroupSummary[]>;
   taxa: TaxonSummary[];
   loading: boolean;
+  onSelectedRowMissing?: (missing: boolean) => void;
+  /** The selection's own counts are on their way (useSummaryTree's isSummaryPending). */
+  pending: (id: string) => boolean;
 }) {
   const selectedRow = useMemo(
     () => selectedRowOf(selectedTaxa, selectedSubgroups, subgroupData, taxa),
@@ -31,6 +35,8 @@ export function useReportSelectedRow({ onSelectedRow, selectedTaxa, selectedSubg
   const selBreakdownRank = selectedRow?.breakdown?.rank;
   const selBreakdownRest = selectedRow?.breakdown?.rest;
   const selectionId = soleSelectionId(selectedTaxa, selectedSubgroups);
+  const missing = !!selectionId && selId === undefined && !loading && !pending(selectionId);
+  useEffect(() => { onSelectedRowMissing?.(missing); }, [missing, onSelectedRowMissing]);
   useEffect(() => {
     if (!onSelectedRow) return;
     if (!loading && selId !== undefined && selName !== undefined && selAssessed !== undefined) {
