@@ -1418,7 +1418,6 @@ const SCHEMA_SAMPLES: { [K in keyof FilterState]: Partial<FilterState> & Pick<Fi
   groupsView: { groupsView: "table" },
   mapViewMode: { mapViewMode: "list" },
   speciesView: { speciesView: "scatter" },
-  listColumns: { listColumns: "literature" },
   gbifRecordMode: { gbifRecordMode: "georeferenced" },
   gbifChartKey: { gbifChartKey: "pctNew.all" },
   literatureChartKey: { literatureChartKey: "new.bhl" },

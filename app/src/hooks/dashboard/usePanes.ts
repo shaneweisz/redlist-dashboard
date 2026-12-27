@@ -80,13 +80,14 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
     if (selectedSpeciesKey == null || !takeSearchArrival(selectedSpeciesKey)) return;
     setSpeciesWide(true);
   }, [selectedSpeciesKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** The window has the room for the list to widen to half of it, for its
-   *  literature columns. */
+  /** With no species open the charts and the list have half the window each,
+   *  where it has the room, and the list its wide columns. */
   const halfRoom = useSyncExternalStore(
     (cb) => { const mq = window.matchMedia(PANES_HALF_QUERY); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
     () => window.matchMedia(PANES_HALF_QUERY).matches,
     () => true,
   );
+  const listWide = halfRoom && !panesSingle && selectedSpeciesKey == null;
   /** A window with room for one pane: the list, with the charts as a sheet over it. */
   const singlePane = panesSingle;
   const sheet = useChartsSheet(panesSingle);
@@ -97,15 +98,9 @@ export function usePanes(input: DashboardFiltersState & DashboardSpeciesState) {
   const setSpeciesView = useCallback(
     (view: SpeciesView) => setFilter("speciesView", view === "triage" ? "scatter" : view),
     [setFilter]);
-  /** The assessed list's literature columns, asked for by its own button and
-   *  kept in the URL (columns=literature): the table only, with no species
-   *  open. The Awaiting list has its literature counts at any width. */
-  const canWidenList = halfRoom && !panesSingle && selectedSpeciesKey == null && !input.isNewAssessments && speciesView === "table";
-  const listWide = canWidenList && input.filters.listColumns === "literature";
-  const setListWide = useCallback((wide: boolean) => setFilter("listColumns", wide ? "literature" : "standard"), [setFilter]);
   // The triage is drawn in the species pane whenever it is the view chosen.
   const panesTriageVisible = panesActive && speciesView === "triage";
-  return { singlePane, ...sheet, halfRoom, canWidenList, listWide, setListWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
+  return { singlePane, ...sheet, listWide, chartsFoldable, chartsFolded, setChartsFolded, listFolded, setListFolded, speciesWide, setSpeciesWide, speciesView, setSpeciesView, panesTriageVisible };
 }
 
 /** The species pane's views: the table, the tree by taxon, the triage's scatter. */

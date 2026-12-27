@@ -2,11 +2,11 @@
 
 import { leftOutRecords } from "@/lib/place-summary";
 import { useEffect, useRef } from "react";
-import { LuChartScatter, LuListTree, LuMinus, LuPanelLeftClose, LuPlus, LuTable } from "react-icons/lu";
+import { LuChartScatter, LuListTree, LuPanelLeftClose, LuTable } from "react-icons/lu";
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
-import { CHART_SEGMENTED_CLASS, chartControlClass, chartSegmentClass } from "@/components/redlist/chart-controls";
+import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ListOptionsMenu } from "@/components/dashboard/panes/ListOptions";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
@@ -41,20 +41,6 @@ function SpeciesViewSwitch() {
         </button>
       ))}
     </div>
-  );
-}
-
-/** Widens the list to half the window for its literature columns, and back.
- *  Only where they fit (canWidenList). */
-function LiteratureColumnsButton() {
-  const { listWide, setListWide } = useDashboard();
-  const Icon = listWide ? LuMinus : LuPlus;
-  return (
-    <button type="button" data-literature-columns aria-pressed={listWide} onClick={() => setListWide(!listWide)}
-      title={listWide ? "Hide the OpenAlex and BHL columns" : "Widen the list to show the OpenAlex and BHL columns"}
-      className={`${chartControlClass(listWide, "bg-zinc-800 text-white border-zinc-800 dark:bg-zinc-200 dark:text-zinc-900 dark:border-zinc-200")} inline-flex items-center gap-1`}>
-      <Icon aria-hidden className="size-3 shrink-0" />Literature
-    </button>
   );
 }
 
@@ -107,11 +93,11 @@ export function RailFilterPills() {
 }
 
 /** The species pane's header: how many species the filters leave; at its
- *  right the literature columns' button, the Table | Tree | Scatter switch and, beside an open species, the button
+ *  right the Table | Tree | Scatter switch and, beside an open species, the button
  *  that folds the list to a rail; under them, those filters. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
-  const { canWidenList, error, selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
+  const { error, selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
   // GBIF's limit on a place's species was reached: the count is of those it listed (place.md, R7).
   const leftOut = placeState.answer?.minRecords ?? null;
   // A page or the crediting failed: the list is short of what GBIF has, and the next ask may not be.
@@ -144,7 +130,6 @@ export function SpeciesPaneHeader() {
       )}
       {/* The pane's controls, at its right: which view, and the fold. */}
       <div className="ml-auto flex items-center gap-2">
-        {canWidenList && <LiteratureColumnsButton />}
         <SpeciesViewSwitch />
         {singlePane && speciesView === "table" && <ListOptionsMenu />}
         {selectedSpeciesKey != null && (

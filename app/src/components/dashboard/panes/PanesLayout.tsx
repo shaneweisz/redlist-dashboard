@@ -66,7 +66,7 @@ function ChartsRailTaxon() {
  */
 export function PanesLayout() {
   const {
-    chartsSheetOpen, chartsFoldable, chartsFolded, isNewAssessments, listFolded, halfRoom, listWide, neTooLarge, selectedSpeciesKey, setChartsFolded,
+    chartsSheetOpen, chartsFoldable, chartsFolded, isNewAssessments, listFolded, listWide, neTooLarge, selectedSpeciesKey, setChartsFolded,
     setListFolded, setSelectedSpeciesKey, singlePane, singleSpeciesPreview, totalFiltered, placeState,
     error, findSpecies, taxaFilteredSpeciesBase,
   } = useDashboard();
@@ -106,15 +106,14 @@ export function PanesLayout() {
     {
       id: "species",
       label: "Species",
-      // A column the list reads well in: two fifths of the window, or half
-      // with its literature columns. In a window without the room for those,
-      // two fifths within room for a name beside its narrow columns and no more
-      // than leaves that name column mostly empty; at its least beside an open species,
+      // Half the window, where that has room for the wide list's columns.
+      // Otherwise a column the list reads well in: two fifths of the window, within
+      // room for a name beside its narrow columns and no more than leaves
+      // that name column mostly empty; at its least beside an open species,
       // which needs the width more. Species awaiting assessment have two
       // more columns (the literature counts), and the room for them.
       width: speciesOpen ? (isNewAssessments ? "32rem" : "28rem")
         : listWide ? "50%"
-        : halfRoom ? "40%"
         : isNewAssessments ? "clamp(32rem, 40vw, 36rem)" : "clamp(28rem, 40vw, 32rem)",
       // The list's rail: how many species it holds and the filters that
       // leave them.

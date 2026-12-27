@@ -21,14 +21,14 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * Three lists from one: the standard list (category, date, GBIF records
  * in all and New, where the name still has room); the
  * Not Evaluated list (described year, GBIF total, the literature totals); and
- * the wide list, asked for by its Literature button and half the window
- * (OpenAlex and BHL too, each a group of Total and New). A large window has
- * room for the criteria in either. A
+ * the wide list, in half a window with the room (GBIF, OpenAlex and BHL as
+ * groups of Total and New, and the criteria where there is more). The Not
+ * Evaluated list has the same columns at either width. A
  * region scope drops every New, as it would be measured from the global
  * assessment's date, and with it the groups: the totals stand alone.
  * Either list also shows the column it is sorted by, when that is one it
  * leaves out (countries and times assessed are only ever there so). That one
- * takes New GBIF's room, or where there are criteria theirs. A place's list leaves
+ * takes New GBIF's room, or in a wide list with room for them the criteria's. A place's list leaves
  * New out too (beside "GBIF here" it would confuse), and so does a list too
  * narrow for it: beside an open species, or in a window just wide enough for
  * panes. New is then there only when sorted by,
@@ -140,7 +140,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const tight = useMediaQuery(TIGHT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY) && !wide;
   const criteriaRoom = useMediaQuery(PANES_CRITERIA_QUERY);
-  /** The literature's columns: when asked for, or by scrolling on a phone. */
+  /** The literature's columns: in half a window, or by scrolling on a phone. */
   const full = wide || phone;
   // The list can be sorted by a column it has no room for (chosen in the wide
   // list, or by a link): that one shows too, so its order can be read and
@@ -152,11 +152,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const grouped = wide && hasNew;
   /** A column beyond the wide list's own: a place's records, or one only there to be sorted by. */
   const extraColumn = !!placeState.filter || sortField === "countryCount" || sortField === "assessmentCount";
-  const sortOnly = !!sortField && SORT_ONLY_FIELDS.has(sortField);
-  /** The criteria: in a large window, unless another column has their room. */
-  const showCriteria = phone || (criteriaRoom && selectedSpeciesKey == null && !extraColumn && (wide || !sortOnly));
   const roomForGbifNew = wide ? !extraColumn || criteriaRoom
-    : selectedSpeciesKey == null && !tight && !placeState.filter && !sortOnly;
+    : selectedSpeciesKey == null && !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
   const showGbifNew = hasNew && (phone || sortField === "newGbif" || sortField2 === "newGbif" || roomForGbifNew);
   /** The standard list's one group, whenever it has New GBIF. */
   const gbifGrouped = showGbifNew && !phone;
@@ -172,7 +169,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       },
     },
     {
-      key: "criteria", show: showCriteria && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
+      key: "criteria", show: (phone || (wide && criteriaRoom && !extraColumn)) && !isNewAssessments, heading: "Criteria", title: "The Red List criteria the category was assessed under",
       rem: 6, align: "left", text: true,
       cell: (s) => s.criteria ? <span title={`${s.criteria}${explainCriteria(s.criteria)}`}>{s.criteria}</span> : null,
     },
@@ -217,7 +214,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     {
       // Beside the total: how many of a species' records are in the place.
       key: "gbifHere", show: !!placeRecords, heading: gbifGrouped ? "Here" : "GBIF here", group: gbifGrouped ? "GBIF records" : undefined,
-      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: gbifGrouped ? 3.5 : 4.5, align: "right", sort: "placeGbif",
+      title: "GBIF records of the species in the place, of those with coordinates: sort", rem: gbifGrouped ? 3.5 : 5, align: "right", sort: "placeGbif",
       cell: (s) => {
         const n = s.gbif_species_key != null ? placeRecords?.get(s.gbif_species_key) : undefined;
         if (n == null) return DASH;

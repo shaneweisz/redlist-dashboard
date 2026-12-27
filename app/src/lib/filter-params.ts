@@ -92,7 +92,6 @@ export const DEFAULT_DETAIL_TAB = "gbif" satisfies DetailTabParam;
 export type MapViewMode = "map" | "list";
 /** The species pane's view: the table, or the triage's scatter. */
 export type SpeciesViewParam = "table" | "scatter" | "tree";
-export type ListColumns = "standard" | "literature";
 export type MapSortKey = "name" | "species" | "outdated" | "percentOutdated";
 
 // The Outdated toggle (`outdated=yes`), kept apart from the bucketed year
@@ -722,8 +721,6 @@ export const FILTER_SCHEMA = {
   // mapview): in the URL so a link (the landing page's examples) can open on
   // the scatter or the tree, and Back and Forward keep it.
   speciesView: choice("display", ["scatter", "tree"], "table", { role: "view" }) as Param<SpeciesViewParam>,
-  // The list widened for its literature columns (a display choice too).
-  listColumns: choice("columns", ["literature"], "standard", { role: "view" }) as Param<ListColumns>,
   // Which GBIF records every count counts (all, the default, or georeferenced).
   // A measure rather than a filter, so clearing filters leaves it alone.
   gbifRecordMode: custom<GbifRecordMode>({
