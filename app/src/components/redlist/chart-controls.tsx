@@ -46,10 +46,17 @@ export const CHART_SEARCH_INPUT_CLASS = "min-w-0 bg-transparent outline-none tex
 
 /** A segmented switch (Map/List, All records/Georeferenced): the wrapper, then each option. */
 export const CHART_SEGMENTED_CLASS = "inline-flex rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-[11px] leading-[14px]";
+const segmentColors = (selected: boolean) => selected
+  ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900"
+  : `text-zinc-600 dark:text-zinc-400 ${IDLE_HOVER}`;
 export function chartSegmentClass(selected: boolean): string {
-  return `px-1.5 py-0.5 transition-colors ${selected
-    ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900"
-    : `text-zinc-600 dark:text-zinc-400 ${IDLE_HOVER}`}`;
+  return `px-1.5 py-0.5 transition-colors ${segmentColors(selected)}`;
+}
+
+/** The same switch a size up (28px tall), for one that changes a whole pane rather than a chart. */
+export const PANE_SEGMENTED_CLASS = "inline-flex h-7 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden text-xs font-medium";
+export function paneSegmentClass(selected: boolean): string {
+  return `inline-flex items-center gap-1.5 px-2 transition-colors ${segmentColors(selected)}`;
 }
 
 /**

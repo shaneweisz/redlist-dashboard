@@ -7,16 +7,19 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { openDashboard } from "@/lib/dashboard/go-home";
 import { dashboardHref, parseParams, SPECIES_SCOPED_RESET, taxaSelectionForNode } from "@/lib/filter-params";
 
-/** The URL as it is, on another taxon: every filter kept, and what only
- *  describes this page (an open species, a name search) dropped, as any
- *  taxon change drops it. A history push and popstate, as the search bar
- *  opens a page, so the filters aren't cleared as a taxon click clears them. */
+/** The URL as it is, on one of the taxa the list is split into (a chip of the
+ *  Taxa line, a row of the tree): every filter kept, the list's name filter
+ *  too, as the taxon's count is of what it leaves. Only what describes this
+ *  page (an open species) is dropped. */
+export function hrefWithFilters(search: string, id: string): string {
+  const state = parseParams(search);
+  return dashboardHref({ ...state, ...taxaSelectionForNode(id), ...SPECIES_SCOPED_RESET, search: state.search });
+}
+
+/** Opens it: a history push and popstate, as the search bar opens a page,
+ *  so the filters aren't cleared as a taxon click clears them. */
 export function openWithFilters(id: string) {
-  openDashboard(dashboardHref({
-    ...parseParams(window.location.search),
-    ...taxaSelectionForNode(id),
-    ...SPECIES_SCOPED_RESET,
-  }));
+  openDashboard(hrefWithFilters(window.location.search, id));
 }
 
 /** The card's width in the header: the switch's, where it was. `row`: a

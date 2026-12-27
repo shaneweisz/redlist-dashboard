@@ -6,11 +6,12 @@ import { LuChartScatter, LuListTree, LuPanelLeftClose, LuTable } from "react-ico
 import { ActiveFilterChips } from "@/components/dashboard/ActiveFilterChips";
 import { useHeaderShowsFilters } from "@/components/dashboard/header-state";
 import { Spinner } from "@/components/dashboard/parts";
-import { CHART_SEGMENTED_CLASS, chartSegmentClass } from "@/components/redlist/chart-controls";
+import { PANE_SEGMENTED_CLASS, paneSegmentClass } from "@/components/redlist/chart-controls";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ListOptionsMenu } from "@/components/dashboard/panes/ListOptions";
 import { SpeciesTable } from "@/components/dashboard/SpeciesTable";
 import { SpeciesTree } from "@/components/dashboard/SpeciesTree";
+import { TaxaChips } from "@/components/dashboard/TaxaChips";
 import { TriagePanel } from "@/components/dashboard/Triage";
 
 /** Whether this view has a triage to switch to. */
@@ -20,24 +21,26 @@ function useHasTriage(): boolean {
 }
 
 const VIEWS = [
-  { view: "table", label: "Table", Icon: LuTable },
-  { view: "tree", label: "Tree", Icon: LuListTree },
-  { view: "triage", label: "Scatter", Icon: LuChartScatter },
+  { view: "table", label: "Table", Icon: LuTable, title: () => "List these species" },
+  { view: "tree", label: "Tree", Icon: LuListTree, title: () => "Group these species by taxon" },
+  { view: "triage", label: "Scatter", Icon: LuChartScatter,
+    title: (awaiting: boolean) => `Plot these species by year ${awaiting ? "described" : "of latest assessment"} and GBIF records` },
 ] as const;
 
 /** The species pane's Table | Tree | Scatter switch, in its header row:
  *  three views of one list (the scatter is the triage's, where there is
  *  one). Each option has its icon before its word, so the switch reads as
- *  views at a glance. */
+ *  views at a glance, and a tooltip saying what the view is for. A size up
+ *  from the charts' switches: it changes the whole pane. */
 function SpeciesViewSwitch() {
-  const { setSpeciesView, speciesView } = useDashboard();
+  const { isNewAssessments, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
   return (
-    <div role="radiogroup" aria-label="Show the species as" className={CHART_SEGMENTED_CLASS}>
-      {VIEWS.filter((v) => v.view !== "triage" || hasTriage).map(({ view, label, Icon }) => (
-        <button key={view} type="button" role="radio" aria-checked={speciesView === view}
-          onClick={() => setSpeciesView(view)} className={`${chartSegmentClass(speciesView === view)} inline-flex items-center gap-1`}>
-          <Icon aria-hidden className="size-3 shrink-0" />{label}
+    <div role="group" aria-label="Show the species as" className={PANE_SEGMENTED_CLASS}>
+      {VIEWS.filter((v) => v.view !== "triage" || hasTriage).map(({ view, label, Icon, title }) => (
+        <button key={view} type="button" aria-pressed={speciesView === view} title={title(isNewAssessments)}
+          onClick={() => setSpeciesView(view)} className={paneSegmentClass(speciesView === view)}>
+          <Icon aria-hidden className="size-3.5 shrink-0" />{label}
         </button>
       ))}
     </div>
@@ -94,7 +97,8 @@ export function RailFilterPills() {
 
 /** The species pane's header: how many species the filters leave; at its
  *  right the Table | Tree | Scatter switch and, beside an open species, the button
- *  that folds the list to a rail; under them, those filters. (The name filter is in the
+ *  that folds the list to a rail; under them, those filters and the taxa
+ *  the species are in. (The name filter is in the
  *  table, beside its Name heading.) */
 export function SpeciesPaneHeader() {
   const { error, selectedSpeciesKey, setListFolded, singlePane, speciesLoading, speciesView, answerPending, totalFiltered, placeState } = useDashboard();
@@ -141,6 +145,7 @@ export function SpeciesPaneHeader() {
         )}
       </div>
       <PaneFilterChips />
+      <TaxaChips />
     </div>
   );
 }
