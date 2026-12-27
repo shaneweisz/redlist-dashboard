@@ -7,57 +7,40 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { Spinner } from "@/components/dashboard/parts";
 import { openWithFilters } from "@/components/dashboard/TaxaBreakdown";
 import { chartControlClass } from "@/components/redlist/chart-controls";
-import { firstLevel, type TaxonBranch } from "@/lib/dashboard/taxa-tree";
-import { nextDynamicRank, parseDynamicNodeId } from "@/lib/dynamic-taxon";
-import { findNode, isSpecialistGroup, speciesMatchesNode } from "@/lib/taxonomy-utils";
+import { TAXONOMY_VIEWS } from "@/config/taxonomy-views";
+import { partition, type TaxonBranch } from "@/lib/dashboard/taxa-tree";
+import { speciesMatchesNode } from "@/lib/taxonomy-utils";
 import type { Species } from "@/lib/dashboard/values";
 
-/** The most chips drawn, so that a family of 900 genera doesn't draw them all to hide them. */
-const MAX_CHIPS = 20;
-const PLURAL: Record<string, string> = { Class: "classes", Order: "orders", Family: "families", Genus: "genera" };
-
-/** "8 families in Squamata": how many and of what rank, and the taxon they
- *  are all in, where that is below the page's own. Nothing for the landing
- *  page's groups, which are of no one rank: the chips say it. */
-function summaryOf(parts: TaxonBranch<Species>[], within: string | undefined): string | null {
-  const rank = parts[0].rank;
-  const one = rank && parts.every((p) => p.rank === rank) ? rank : null;
-  const what = one && `${parts.length.toLocaleString()} ${parts.length === 1 ? one.toLowerCase() : PLURAL[one]}`;
-  return [what, within && `in ${within}`].filter(Boolean).join(" ") || null;
-}
-
-/** A genus' page, known before its species load: the line has nothing to say there. */
-const isGenusPage = (subgroups: ReadonlySet<string>) =>
-  subgroups.size === 1 && [...subgroups].every((id) => parseDynamicNodeId(id) && !nextDynamicRank(id));
+const LANDING: ReadonlySet<string> = new Set(TAXONOMY_VIEWS.default.roots);
 
 /**
- * Which taxa the species listed are in, on a line of its own under the
- * header: the Tree view's first level, as chips, the largest first, as many
- * as fit. One pressed goes to that taxon, the filters kept (the breadcrumb is
- * the way back), and the line is then of the level below: so each ends in a
- * chevron, as the charts' chips, which filter in place, don't. Tree turns
- * the list's Tree view on and off; "+3 more" opens it for the rest.
+ * Which of the landing page's taxa the species listed are in, on a line of
+ * its own under the header, as chips, the largest first, as many as fit. One
+ * pressed goes to that taxon, the filters kept (the breadcrumb is the way
+ * back): so each ends in a chevron, as the charts' chips, which filter in
+ * place, don't. Tree turns the list's Tree view on and off; "+3 more" opens
+ * it for the rest.
  *
- * On any page whose species, before filters, are in two or more taxa: of the
- * page rather than the list, so that a filter doesn't take the line away
- * and move the charts. Not on a Specialist Group's, whose remit says it.
+ * Only on a page of several of them (All species, in a country or not, or
+ * several picked): on one taxon's the charts come first, and the tree has
+ * the levels below. Of the page, not the filtered list, so that a filter
+ * doesn't take the line away and move the charts.
  */
 export function TaxaStrip() {
   const {
     answerPending, chartsLoading, closeChartsSheet, hoverEnter, hoverLeave, selectedSubgroups, selectedTaxa, setListFolded,
-    setSpeciesView, singlePane, sortedSpecies, speciesView, taxaFilteredSpeciesBase,
+    setSpeciesView, singlePane, sortedSpecies, speciesView,
   } = useDashboard();
-  const several = useMemo(
-    () => (firstLevel(selectedTaxa, selectedSubgroups, taxaFilteredSpeciesBase).parts?.length ?? 0) > 1,
-    [selectedTaxa, selectedSubgroups, taxaFilteredSpeciesBase]);
-  const { passed, parts } = useMemo(
-    () => firstLevel(selectedTaxa, selectedSubgroups, sortedSpecies),
-    [selectedTaxa, selectedSubgroups, sortedSpecies]);
+  const several = selectedSubgroups.size === 0 && (selectedTaxa.has("all") || (selectedTaxa.size > 1 && [...selectedTaxa].every((id) => LANDING.has(id))));
+  const parts = useMemo(
+    () => (several ? partition("all", sortedSpecies) ?? [] : []).sort((a, b) => b.rows.length - a.rows.length),
+    [several, sortedSpecies]);
   const loading = chartsLoading || answerPending;
   // How many chips are on the line: the rest wrap below it, out of sight.
   // Told by the observer on its first look and as the line changes width.
   const chipsRef = useRef<HTMLDivElement>(null);
-  const [onLine, setOnLine] = useState(MAX_CHIPS);
+  const [onLine, setOnLine] = useState(Infinity);
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return;
@@ -68,27 +51,11 @@ export function TaxaStrip() {
     seen.observe(el);
     return () => seen.disconnect();
   }, [parts, loading, several]);
-  // A chip pressed from the keyboard is gone from the next level's line,
-  // which takes the focus in its place.
-  const lineRef = useRef<HTMLElement>(null);
-  const refocus = useRef(false);
-  useEffect(() => {
-    if (!refocus.current || loading) return;
-    refocus.current = false;
-    lineRef.current?.focus();
-  }, [parts, loading]);
-  if (selectedSubgroups.size === 1 && isSpecialistGroup([...selectedSubgroups][0])) return null;
-  if (loading ? isGenusPage(selectedSubgroups) : !several) return null;
+  if (!several) return null;
 
-  const taxa = loading ? [] : parts ?? [];
-  const total = sortedSpecies.length;
-  const within = passed.at(-1);
-  const summary = loading ? null
-    : total === 0 ? "No species"
-    : taxa.length === 0 ? `All in ${within}`
-    : summaryOf(taxa, within);
+  const taxa = loading ? [] : parts;
   // "Other" has no page to go to: the tree has its species.
-  const chips = taxa.filter((b) => !b.id.includes("#")).slice(0, MAX_CHIPS);
+  const chips = taxa.filter((b) => !b.id.includes("#"));
   const more = taxa.length - Math.min(onLine, chips.length);
   const hover = (b: TaxonBranch<Species>) => hoverEnter(`taxon:${b.id}`, (s) => speciesMatchesNode(s, b.id));
   const treeOn = speciesView === "tree";
@@ -100,12 +67,12 @@ export function TaxaStrip() {
   };
 
   return (
-    <section ref={lineRef} tabIndex={-1} data-taxa-strip aria-label="Taxa"
-      className="rounded-xl outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+    <section data-taxa-strip aria-label="Taxa"
+      className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 @[36rem]:flex-nowrap">
         <div className="flex min-w-0 flex-1 basis-0 items-center gap-2 @[36rem]:mr-1 @[36rem]:flex-none @[36rem]:basis-auto">
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Taxa</span>
-          {loading ? <Spinner className="h-3.5 w-3.5" /> : summary && <span className="truncate" title={summary}>{summary}</span>}
+          {loading ? <Spinner className="h-3.5 w-3.5" /> : taxa.length === 0 && <span>No species</span>}
         </div>
         {/* One line of chips: those that don't fit wrap out of sight. Under the
             title in a narrow column, beside it where there is room. */}
@@ -115,13 +82,11 @@ export function TaxaStrip() {
             className="relative order-last flex h-5 basis-full flex-wrap gap-x-1 gap-y-2 overflow-hidden @[36rem]:order-none @[36rem]:min-w-0 @[36rem]:flex-initial @[36rem]:basis-auto">
             {chips.map((b, i) => (
               <button key={b.id} type="button" onMouseEnter={hover(b)} title={`Go to ${b.name}, with these filters kept`}
-                // Enter and Space click with no pointer (detail 0).
-                onClick={(e) => { refocus.current = e.detail === 0; openWithFilters(b.id); }}
+                onClick={() => openWithFilters(b.id)}
                 aria-hidden={i >= onLine || undefined} tabIndex={i >= onLine ? -1 : undefined}
                 className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap ${chartControlClass(false, "")}`}>
-                {/* Below the landing page's groups every icon would be the same. */}
-                {findNode(b.id) && <TaxaIcon taxonId={b.id} size={11} className="shrink-0" style={{ color: b.color }} />}
-                <span className={`truncate ${b.rank === "Genus" ? "italic" : ""}`}>{b.name}</span>
+                <TaxaIcon taxonId={b.id} size={11} className="shrink-0" style={{ color: b.color }} />
+                <span className="truncate">{b.name}</span>
                 <span className="tabular-nums text-zinc-400 dark:text-zinc-500">{b.rows.length.toLocaleString()}</span>
                 <LuChevronRight aria-hidden className="-mr-0.5 size-3 shrink-0 text-zinc-400 dark:text-zinc-500" />
               </button>

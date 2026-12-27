@@ -151,50 +151,38 @@ export function childrenOf<R extends TreeSpecies>(b: { id: string; rows: R[] }):
 /** Largest first; a genus of one species is that species. */
 function ordered<R>(parts: TaxonBranch<R>[]): TreeChild<R>[] {
   return parts
-    .sort(bySize)
+    .sort((x, y) => y.rows.length - x.rows.length || x.name.localeCompare(y.name))
     .map((p) => (p.rows.length === 1 && p.rank === RANK_LABEL.genus ? { kind: "species", row: p.rows[0] } : p));
 }
 
-const bySize = <R>(x: TaxonBranch<R>, y: TaxonBranch<R>) => y.rows.length - x.rows.length || x.name.localeCompare(y.name);
-
 /**
- * The first level of a page's species with a choice in it: the taxa its
- * species are in, largest first, and the levels passed through to reach it
- * while they held one taxon ("Squamata", where all of Cox's reptiles are).
- * `parts` is null where there is none, the species all being in one genus.
- * The tree starts here, and the line of taxa over the charts is this level.
+ * Where the tree starts for a page: the page's taxon (or the sub-group open
+ * in it, or each of several picked), and the levels passed through below it
+ * while they hold one taxon. `passed` names those ("Squamata", where all of
+ * Cox's reptiles are), so the tree can say where it starts.
  */
-export function firstLevel<R extends TreeSpecies>(
+export function treeRoot<R extends TreeSpecies>(
   taxa: ReadonlySet<string>,
   subgroups: ReadonlySet<string>,
   rows: R[],
-): { passed: string[]; parts: TaxonBranch<R>[] | null } {
+): { passed: string[]; children: TreeChild<R>[] } {
   const starts = subgroups.size > 0 ? [...subgroups] : taxa.has(ALL) || taxa.size === 0 ? [ALL] : [...taxa];
   if (starts.length > 1) {
     // Several picked: each is a branch of its own, holding what its filter
     // matches (an order's or a family's too, not only its taxon groups).
-    const parts = starts.map((s) => branch(s, rows.filter((r) => speciesMatchesNode(r, s))))
+    const branches = starts.map((s) => branch(s, rows.filter((r) => speciesMatchesNode(r, s))))
       .filter((b) => b.rows.length > 0);
-    return { passed: [], parts: parts.sort(bySize) };
+    return { passed: [], children: ordered(branches) };
   }
   let id = starts[0];
   let level = rows;
   const passed: string[] = [];
   for (;;) {
     const parts = partition(id, level);
-    if (!parts || parts.length !== 1) return { passed, parts: parts?.sort(bySize) ?? null };
+    if (!parts || parts.length !== 1) break;
     id = parts[0].id;
     level = parts[0].rows;
     passed.push(parts[0].name);
   }
-}
-
-/** Where the tree starts for a page: its first level, or its species where they are all in one genus. */
-export function treeRoot<R extends TreeSpecies>(
-  taxa: ReadonlySet<string>,
-  subgroups: ReadonlySet<string>,
-  rows: R[],
-): { passed: string[]; children: TreeChild<R>[] } {
-  const { passed, parts } = firstLevel(taxa, subgroups, rows);
-  return { passed, children: parts ? ordered(parts) : rows.map((row) => ({ kind: "species", row })) };
+  return { passed, children: childrenOf({ id, rows: level }) };
 }
