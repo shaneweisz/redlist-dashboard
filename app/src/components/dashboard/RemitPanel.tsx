@@ -18,6 +18,10 @@ const PLURAL: Record<BreakdownRank, string> = { class: "classes", order: "orders
 // Beside an open species the column has no room for the names and three counts: # Described gives way.
 const GRID = "grid grid-cols-[minmax(0,1fr)_3.75rem_3.75rem] @[22rem]:grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_3.75rem] gap-x-1.5 items-baseline w-full px-1.5 py-px rounded text-left";
 const NUM = "text-right tabular-nums";
+/** Longer than this, a remit opens with its largest taxa only. */
+const LONG = 14;
+const LARGEST = 12;
+const size = (b: BreakdownEntry) => Math.max(b.count, b.trueAssessed);
 const DESCRIBED = `${NUM} hidden @[22rem]:block`;
 /** A count that lists its species when clicked. */
 const COUNT = `${NUM} rounded hover:underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100`;
@@ -32,13 +36,23 @@ const keptOpen = () => { try { return window.localStorage.getItem(OPEN_KEY); } c
  * themselves (summaries.ts's attachColCounts), so it adds up to the header's
  * three counts whatever the seeds' rules name. A count lists its species: the
  * list beside it narrows to that row, in the view the count is of. A to Z, as
- * the question it answers is whether a taxon is in it. No total: the header has it.
+ * the question it answers is whether a taxon is in it; a long one holds back its smaller taxa until asked,
+ * so the charts stay near. No total: the header has it.
  */
 export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: { nodeId: string; name: string; breakdown: GroupBreakdown; row: boolean; /** Until the reader has opened or closed one. */ startOpen?: boolean }) {
   const { viewMode, breakdownFilter, setBreakdownFilter, switchViewWithBreakdown } = useDashboard();
   // Rendered only once the group's counts are in, so never on the server.
   const [open, setOpen] = React.useState(() => { const kept = keptOpen(); return kept ? kept === "1" : startOpen; });
   const [showNames, setShowNames] = React.useState(false);
+  const [showAll, setShowAll] = React.useState(false);
+  // The button pressed goes with the change: focus moves to the first row it opened, or back to it.
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const focusAfter = React.useRef<string | null>(null);
+  const showRows = (all: boolean) => { focusAfter.current = all ? "[data-smaller] button" : "[data-more]"; setShowAll(all); };
+  React.useEffect(() => {
+    if (focusAfter.current) bodyRef.current?.querySelector<HTMLElement>(focusAfter.current)?.focus({ preventScroll: true });
+    focusAfter.current = null;
+  }, [showAll]);
   const bodyId = React.useId();
   const toggleOpen = () => {
     setOpen(!open);
@@ -52,6 +66,8 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
   const { rank, rest } = breakdown;
   // Species with no name at this rank last.
   const rows = React.useMemo(() => [...breakdown.rows].sort((a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name)), [breakdown.rows]);
+  /** The taxa a long remit holds back: all but its largest. */
+  const smaller = React.useMemo(() => new Set(rows.length > LONG ? [...rows].sort((a, b) => size(b) - size(a)).slice(LARGEST) : []), [rows]);
   // A row the group holds only part of would read as all of it.
   const { only, excludes } = node && !catchAll ? remitExceptions(node.filter, rank) : { only: [], excludes: [] };
   const onlyRank = only.every((n) => n.includes(" ")) ? "species" : only.some((n) => n.includes(" ")) ? "genus or species" : "genus";
@@ -60,17 +76,23 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
   const list = (taxa: string[]) => taxa.map((n, i) => <React.Fragment key={n}>{i > 0 && ", "}{/^\S+(idae|aceae|formes)$/.test(n) ? n : <i>{n}</i>}</React.Fragment>);
   const selected = breakdownFilter && breakdownFilter.nodeId === nodeId && breakdownFilter.rank === rank ? breakdownFilter.name : null;
   const pick = (rowName: string, view: View) => {
+    // Let go of, a smaller taxon stays where it was pressed.
+    if (heldBack(rowName)) setShowAll(true);
     const bd = { nodeId, rank: rank as FilterRank, name: rowName };
     if (viewMode !== view) { switchViewWithBreakdown(view, bd); return; }
     setBreakdownFilter(selected === rowName ? null : bd);
   };
+  // Nor held back while the list is narrowed to one of them.
+  const heldBack = (rowName: string | null) => !!rowName && [...smaller].some((b) => b.name === rowName);
+  const cut = smaller.size > 0 && !showAll && !heldBack(selected) ? smaller : null;
+  const shown = cut ? rows.filter((b) => !cut.has(b)) : rows;
   const names = rows.filter((b) => b.name).length + (rest?.names ?? 0);
   const taxa = (n: number) => `${n.toLocaleString()} ${n === 1 ? rank : PLURAL[rank]}`;
 
   // Long tables go in two columns where the card has the width (its `@container`), one where it hasn't.
   const cols = rows.length > 14 ? 2 : 1;
-  const per = Math.ceil(rows.length / cols);
-  const chunks = Array.from({ length: cols }, (_, i) => rows.slice(i * per, (i + 1) * per));
+  const per = Math.ceil(shown.length / cols);
+  const chunks = Array.from({ length: cols }, (_, i) => shown.slice(i * per, (i + 1) * per));
   const head = (first: boolean) => (
     // Stacked, the columns are one table: only the first keeps its header.
     <div className={`${GRID} text-zinc-400 ${first ? "" : "hidden @[44rem]:grid"}`}>
@@ -87,7 +109,7 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
     const on = selected === b.name;
     const label = b.name ? breakdownDisplayName(rank, b.name) : `No ${rank} recorded`;
     return (
-      <div key={b.name} className={`${GRID} ${on ? "bg-amber-50 dark:bg-amber-900/20" : canPick ? "hover:bg-zinc-100 dark:hover:bg-zinc-800" : ""}`}>
+      <div key={b.name} data-smaller={smaller.has(b) || undefined} className={`${GRID} ${on ? "bg-amber-50 dark:bg-amber-900/20" : canPick ? "hover:bg-zinc-100 dark:hover:bg-zinc-800" : ""}`}>
         {canPick ? (
           <button type="button" aria-pressed={on} onClick={() => pick(b.name, viewMode)} title={`${on ? "Stop listing" : "List"} only ${label}`}
             className={`min-w-0 truncate text-left text-zinc-800 dark:text-zinc-200 ${rank === "genus" ? "italic" : ""}`}>{label}</button>
@@ -106,13 +128,17 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
     );
   };
   const TEXT_BUTTON = "text-left underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100";
-  // The data keeps a group's 40 largest taxa (summaries.ts's BREAKDOWN_MAX_ROWS) and the sum of the rest.
-  const foot = rest && (
-    <div data-remit-rest className={GRID}>
-      <span>{rest.names.toLocaleString()} smaller {rest.names === 1 ? rank : PLURAL[rank]}</span>
-      <span className={DESCRIBED}>{rest.count.toLocaleString()}</span>
-      <span className={NUM}>{rest.trueAssessed.toLocaleString()}</span>
-      <span className={NUM}>{rest.neCount.toLocaleString()}</span>
+  // The last line: the taxa held back, and those past the 40 the data keeps of a group
+  // (summaries.ts's BREAKDOWN_MAX_ROWS), which can't be listed.
+  const sum = (k: "count" | "neCount" | "trueAssessed") => [...(cut ?? [])].reduce((t, b) => t + b[k], 0) + (rest?.[k] ?? 0);
+  const more = [...(cut ?? [])].filter((b) => b.name).length + (rest?.names ?? 0);
+  const moreText = `${more.toLocaleString()} smaller ${more === 1 ? rank : PLURAL[rank]}`;
+  const foot = (cut || rest) && (
+    <div className={GRID}>
+      {cut ? <button type="button" data-more onClick={() => showRows(true)} className={TEXT_BUTTON}>{moreText}</button> : <span>{moreText}</span>}
+      <span className={DESCRIBED}>{sum("count").toLocaleString()}</span>
+      <span className={NUM}>{sum("trueAssessed").toLocaleString()}</span>
+      <span className={NUM}>{sum("neCount").toLocaleString()}</span>
     </div>
   );
   return (
@@ -136,7 +162,7 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
           </a>
         )}
       </div>
-      <div id={bodyId} hidden={!open} className="-mx-1.5 mt-1.5">
+      <div id={bodyId} ref={bodyRef} hidden={!open} className="-mx-1.5 mt-1.5">
         {(only.length > 0 || excludes.length > 0) && (
           <p data-remit-exceptions className="px-1.5 mb-1.5">
             {only.length > 0 && (
@@ -157,6 +183,9 @@ export function RemitPanel({ nodeId, name, breakdown, row, startOpen = true }: {
             </div>
           ))}
         </div>
+        {smaller.size > 0 && showAll && !heldBack(selected) && (
+          <button type="button" onClick={() => showRows(false)} className={`mx-1.5 mt-1 ${TEXT_BUTTON}`}>Show fewer</button>
+        )}
       </div>
     </section>
   );
