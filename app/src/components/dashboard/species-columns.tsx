@@ -32,8 +32,7 @@ import { useDashboard } from "@/components/dashboard/DashboardContext";
  * leaves out (countries and times assessed are only ever there so). That one
  * takes New GBIF's room, or in a wide list with room for them the criteria's. A place's list leaves
  * New out too (beside "GBIF here" it would confuse), and so does a list too
- * narrow for it: beside an open species, or in a window just wide enough for
- * panes. New is then there only when sorted by,
+ * narrow for it, in a window just wide enough for panes. New is then there only when sorted by,
  * first or second.
  *
  * On a phone either list gives the name a set width (`nameWidth`) and
@@ -141,6 +140,8 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   const wide = listWide;
   const tight = useMediaQuery(TIGHT_QUERY);
   const phone = useMediaQuery(PHONE_QUERY) && !wide;
+  /** Columns closer together, where the name needs the room: in the wide list, and beside an open species. */
+  const close = wide || selectedSpeciesKey != null;
   const criteriaRoom = useMediaQuery(PANES_CRITERIA_QUERY);
   /** The literature's columns: in a window with the room, or by scrolling on a phone. */
   const full = wide || phone;
@@ -155,7 +156,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
   /** A column beyond the wide list's own: a place's records, or one only there to be sorted by. */
   const extraColumn = !!placeState.filter || sortField === "countryCount" || sortField === "assessmentCount" || sortField === "newBhl";
   const roomForGbifNew = wide ? !extraColumn || criteriaRoom
-    : selectedSpeciesKey == null && !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
+    : !tight && !placeState.filter && !(sortField && SORT_ONLY_FIELDS.has(sortField));
   const showGbifNew = hasNew && (phone || sortField === "newGbif" || sortField2 === "newGbif" || roomForGbifNew);
   /** The standard list's one group, whenever it has New GBIF. */
   const gbifGrouped = showGbifNew && !phone;
@@ -179,7 +180,7 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
       // The date on two lines, day and month over the year.
       key: "date", show: true, heading: isNewAssessments ? "Descr." : "Date",
       title: isNewAssessments ? "Sort by the year described" : "Sort by assessment date",
-      rem: wide && !isNewAssessments ? 3.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year",
+      rem: close && !isNewAssessments ? 3.5 : 4, align: "right", sort: isNewAssessments ? "describedYear" : "year",
       cell: (s) => {
         if (isNewAssessments) return s.described_year ?? DASH;
         if (!s.assessment_date || isNE(s)) return DASH;
@@ -284,17 +285,17 @@ export function useSpeciesColumns(): { columns: SpeciesColumn[]; wide: boolean; 
     const next = shown[i + 1];
     const last = !next;
     // A gap where one group (or the ungrouped columns) gives way to another,
-    // half as wide in the wide list, whose names need the room.
+    // half as wide where the columns are closer together.
     const gap = !last && (d.group ?? "") !== (next.group ?? "") && (d.group != null || next.group != null);
     return {
       ...d,
-      pad: last ? "pl-1 pr-3" : gap ? (wide ? "pl-1 pr-3" : "pl-1 pr-5") : "px-1",
-      width: `${d.rem + (gap ? (wide ? 0.5 : 1) : 0)}rem`,
+      pad: last ? "pl-1 pr-3" : gap ? (close ? "pl-1 pr-3" : "pl-1 pr-5") : "px-1",
+      width: `${d.rem + (gap ? (close ? 0.5 : 1) : 0)}rem`,
     };
   });
   const nameWidth = !phone ? undefined : isNewAssessments ? SCROLL_NAME_WIDTH : PHONE_NAME_WIDTH;
   // The assessed list's heading is as tall without groups as with them. Were it
-  // shorter, opening a species (which drops New) would fit another row, page
+  // shorter, opening a species (which can drop the groups, as in a place) would fit another row, page
   // the list anew, and could leave that species off the page.
   const tallHead = hasNew && !phone;
   return { columns, wide, grouped: columns.some((c) => c.group != null), tallHead, scroll: phone, nameWidth };

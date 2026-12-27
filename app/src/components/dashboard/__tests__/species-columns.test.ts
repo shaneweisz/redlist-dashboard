@@ -30,9 +30,10 @@ describe("the narrow list's columns", () => {
     }
   });
 
-  it("leave New GBIF out beside an open species or a place's records, unless sorted by it", () => {
+  it("keep New GBIF beside an open species, and leave it out beside a place's records unless sorted by it", () => {
     const place = { placeState: { filter: {}, answer: { records: new Map() } } };
-    expect(columnsFor({ selectedSpeciesKey: 1 })).toMatchObject({ grouped: false, columns: [{ key: "category" }, { key: "date" }, { key: "gbif", heading: "GBIF" }] });
+    expect(keys({ selectedSpeciesKey: 1 })).toEqual(["category", "date", "gbif", "gbifNew"]);
+    expect(columnsFor({ ...place, selectedSpeciesKey: 1 })).toMatchObject({ grouped: false, columns: [{ key: "category" }, { key: "date" }, { key: "gbifHere" }, { key: "gbif", heading: "GBIF all" }] });
     expect(keys(place)).toEqual(["category", "date", "gbifHere", "gbif"]);
     // Nor while the place's records are on their way.
     expect(keys({ placeState: { filter: {}, answer: null } })).toEqual(["category", "date", "gbif"]);
@@ -76,6 +77,7 @@ describe("the narrow list's columns", () => {
 it("the heading is as tall with New GBIF as without it, so opening a species doesn't page the list anew", () => {
   expect(columnsFor({}).tallHead).toBe(true);
   expect(columnsFor({ selectedSpeciesKey: 1 }).tallHead).toBe(true);
+  expect(columnsFor({ selectedSpeciesKey: 1, placeState: { filter: {}, answer: null } })).toMatchObject({ grouped: false, tallHead: true });
   expect(columnsFor({ isNewAssessments: true }).tallHead).toBe(false);
 });
 
