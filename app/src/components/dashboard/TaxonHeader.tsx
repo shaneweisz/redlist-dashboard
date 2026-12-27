@@ -39,7 +39,7 @@ const PLACE_DESCRIBED_NOTE =
 // Says what is there, not where: some of these are groups' own sites, the rest their pages on iucn.org.
 const SourceLink = ({ url }: { url: string }) => (
   <a href={url} target="_blank" rel="noopener noreferrer" title={`${new URL(url).hostname.replace(/^www\./, "")} (opens in a new tab)`}
-    className="text-sm text-zinc-500 dark:text-zinc-400 underline decoration-dotted hover:text-zinc-800 dark:hover:text-zinc-200">
+    className="block w-fit text-xs text-zinc-500 dark:text-zinc-400 underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100">
     About this group
   </a>
 );
