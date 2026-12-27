@@ -1,9 +1,9 @@
 /**
  * The panes layout's sizes, broad to specific: the charts that filter, the
  * species they leave, and one species while one is open. The species list is
- * a column. Until a species is open the charts have the rest, or are one
- * narrow column by the reader's choice and leave the rest to the list; beside an open
- * species they are one narrow column, or folded to a rail that only names
+ * a column. Until a species is open the charts have the rest: half the window
+ * each, where that is room for the list's further columns; beside an open
+ * species the charts are one narrow column, or folded to a rail that only names
  * them, and the species has the rest, at the list's right. There the list
  * folds to a rail too, by itself; a species given the full width has both
  * the charts and the list as rails.
@@ -24,17 +24,20 @@ export const PANES_QUERY = `(min-width: ${PANES_MIN_WIDTH}px)`;
  *  species; below it they are always the rail there. */
 export const PANES_COLUMN_MIN_WIDTH = 1280;
 export const PANES_COLUMN_QUERY = `(min-width: ${PANES_COLUMN_MIN_WIDTH}px)`;
-/** Narrowest window whose list, beside the narrowed charts, has room for
- *  the wide list's columns (the assessment's facts, where the species lives,
- *  three groups of two counts) and a name. */
-export const PANES_WIDE_LIST_MIN_WIDTH = 1400;
-export const PANES_WIDE_LIST_QUERY = `(min-width: ${PANES_WIDE_LIST_MIN_WIDTH}px)`;
+/** Narrowest window the charts and the list share half and half: room in the
+ *  list's half for the wide list's columns (three groups of two counts) and a
+ *  name, and in the charts' for three cards to a row. */
+export const PANES_HALF_MIN_WIDTH = 1400;
+export const PANES_HALF_QUERY = `(min-width: ${PANES_HALF_MIN_WIDTH}px)`;
+/** Narrowest window whose half has room for one more column, the criteria. */
+export const PANES_CRITERIA_MIN_WIDTH = 1600;
+export const PANES_CRITERIA_QUERY = `(min-width: ${PANES_CRITERIA_MIN_WIDTH}px)`;
 
 /** `single`: the window has room for one pane. */
-export function paneSizes(speciesOpen: boolean, chartsFolded = false, listFolded = false, single = false, chartsNarrow = false): Record<PaneId, PaneSize> {
+export function paneSizes(speciesOpen: boolean, chartsFolded = false, listFolded = false, single = false): Record<PaneId, PaneSize> {
   if (single) {
     return { charts: "absent", species: speciesOpen ? "absent" : "open", one: speciesOpen ? "open" : "absent" };
   }
-  if (!speciesOpen) return { charts: chartsNarrow ? "narrow" : "open", species: "open", one: "absent" };
+  if (!speciesOpen) return { charts: "open", species: "open", one: "absent" };
   return { charts: chartsFolded ? "rail" : "narrow", species: listFolded ? "rail" : "open", one: "open" };
 }

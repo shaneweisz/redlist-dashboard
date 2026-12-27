@@ -21,7 +21,7 @@ import { AwaitingRealmCard } from "@/components/dashboard/AwaitingRealmCard";
 /** The charts of a selected taxon, each a filter: the cards of the current
  *  view, then (for assessed species) the further ones. One card to a row in
  *  a narrow column, or with `rows` in rows of three and two (a `@container`
- *  narrower than 44rem has two and one, and one under 36rem has one card to
+ *  narrower than 41.5rem has two and one, and one under 36rem has one card to
  *  a row again). */
 export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
   const {
@@ -40,7 +40,7 @@ export function FilterCharts({ rows = false }: { rows?: boolean } = {}) {
     <>
     {/* Charts row 1: bar charts (new-assessments mode only shows GBIF Observations) */}
     {!isNewAssessments && (
-    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW[3] : ""}`}>
+    <div className={`grid grid-cols-1 gap-2 ${rows ? COMPACT_ROW.status : ""}`}>
       {/* Conservation Status */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col">
         <div className="flex items-center justify-between mb-1">

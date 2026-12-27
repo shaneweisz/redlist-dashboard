@@ -80,10 +80,27 @@ it("the heading is as tall with New GBIF as without it, so opening a species doe
 });
 
 describe("the wide list's columns", () => {
-  it("are the same whichever it is sorted by, the New ones in their groups", () => {
-    const { columns, grouped } = columnsFor({ listWide: true, sortField: "newGbif" });
-    expect(grouped).toBe(true);
-    expect(columns.map((c) => c.key)).toEqual(keys({ listWide: true }));
-    expect(columns.find((c) => c.key === "gbifNew")).toMatchObject({ heading: "New", group: "GBIF records" });
+  const WIDE = ["category", "date", "gbif", "gbifNew", "openalex", "openalexNew", "bhl", "bhlNew"];
+  const WIDE_PLACE = ["category", "date", "gbifHere", "gbif", "openalex", "openalexNew", "bhl", "bhlNew"];
+  it("are GBIF, OpenAlex and BHL in groups, the same whichever of them it is sorted by", () => {
+    for (const sortField of [null, "newGbif", "openalexWorks", "newBhl"]) {
+      const { columns, grouped } = columnsFor({ listWide: true, sortField });
+      expect(grouped).toBe(true);
+      expect(columns.map((c) => c.key)).toEqual(WIDE);
+      expect(columns.find((c) => c.key === "gbifNew")).toMatchObject({ heading: "New", group: "GBIF records" });
+    }
+  });
+
+  it("give New GBIF's room to a place's records or a column only there to be sorted by", () => {
+    const place = { listWide: true, placeState: { filter: {}, answer: { records: new Map() } } };
+    expect(keys(place)).toEqual(WIDE_PLACE);
+    expect(keys({ listWide: true, sortField: "countryCount" })).toEqual(["category", "date", "countries", "gbif", "openalex", "openalexNew", "bhl", "bhlNew"]);
+    expect(keys({ ...place, sortField: "newGbif" })).toContain("gbifNew");
+  });
+
+  it("are the totals alone under a region scope, and the same as the narrow list's when Not Evaluated", () => {
+    expect(columnsFor({ listWide: true, assessmentScope: "Europe" })).toMatchObject({ grouped: false });
+    expect(keys({ listWide: true, assessmentScope: "Europe" })).toEqual(["category", "date", "gbif", "openalex", "bhl"]);
+    expect(keys({ listWide: true, isNewAssessments: true })).toEqual(keys({ isNewAssessments: true }));
   });
 });
