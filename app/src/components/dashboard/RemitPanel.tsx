@@ -50,7 +50,7 @@ export function RemitPending({ nodeId }: { nodeId: string }) {
  * list beside it narrows to that row, in the view the count is of. A
  * closed line until opened, so that the charts stay near; then every row, A
  * to Z, as the question is mostly whether a taxon is in it, or by the column
- * whose heading is pressed.
+ * whose heading is pressed, the other way when pressed again.
  */
 export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeId: string; name: string; breakdown: GroupBreakdown; /** In the charts' sheet, opened for the charts: always closed to start with. */ inSheet?: boolean }) {
   const { viewMode, breakdownFilter, setBreakdownFilter, switchViewWithBreakdown } = useDashboard();
@@ -62,6 +62,9 @@ export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeI
     try { window.localStorage.setItem(OPEN_KEY, open ? "0" : "1"); } catch { /* not kept */ }
   };
   const [sort, setSort] = React.useState<Sort>("name");
+  // Against the way a column first sorts: names from A, counts from the most.
+  const [flipped, setFlipped] = React.useState(false);
+  const ascending = (sort === "name") !== flipped;
   const [showNames, setShowNames] = React.useState(false);
   const bodyId = React.useId();
   const node = findNode(nodeId);
@@ -70,7 +73,8 @@ export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeI
   const { rank, rest } = breakdown;
   // Species with no name at this rank last.
   const rows = React.useMemo(() => [...breakdown.rows].sort((a, b) => Number(!a.name) - Number(!b.name)
-    || (sort === "name" ? 0 : b[sort] - a[sort]) || a.name.localeCompare(b.name)), [breakdown.rows, sort]);
+    || (sort === "name" ? a.name.localeCompare(b.name) : a[sort] - b[sort]) * (ascending ? 1 : -1)
+    || a.name.localeCompare(b.name)), [breakdown.rows, sort, ascending]);
   // A row the group holds only part of would read as all of it.
   const { only, excludes } = node && !catchAll ? remitExceptions(node.filter, rank) : { only: [], excludes: [] };
   const onlyRank = only.every((n) => n.includes(" ")) ? "species" : only.some((n) => n.includes(" ")) ? "genus or species" : "genus";
@@ -87,10 +91,10 @@ export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeI
   const taxa = (n: number) => `${n.toLocaleString()} ${n === 1 ? rank : PLURAL[rank]}`;
 
   const columnHead = (key: Sort, label: string, cell: string) => (
-    <th scope="col" aria-sort={sort === key ? (key === "name" ? "ascending" : "descending") : undefined} className={`${cell} font-medium`}>
+    <th scope="col" aria-sort={sort === key ? (ascending ? "ascending" : "descending") : undefined} className={`${cell} font-medium`}>
       {rows.length > 1 ? (
-        <button type="button" onClick={() => setSort(key)} className="whitespace-nowrap hover:text-zinc-900 dark:hover:text-zinc-100">
-          {label}{sort === key && <span aria-hidden className="ml-0.5 text-red-500">{key === "name" ? "↑" : "↓"}</span>}
+        <button type="button" onClick={() => { setSort(key); setFlipped(sort === key && !flipped); }} className="whitespace-nowrap hover:text-zinc-900 dark:hover:text-zinc-100">
+          {label}{sort === key && <span aria-hidden className="ml-0.5 text-red-500">{ascending ? "↑" : "↓"}</span>}
         </button>
       ) : label}
     </th>

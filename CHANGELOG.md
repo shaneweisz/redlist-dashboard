@@ -5,7 +5,7 @@ All notable changes to the IUCN Red List Assessments Dashboard.
 ## [Unreleased]
 
 - **SSC Specialist Groups open as a directory**: a panel per taxon, its groups in columns, A to Z, with the number of assessed species each covers, so that all 113 take two screens instead of six. They can also be listed most assessed first. **Table** gives the table described below, its bars coloured as the Taxa table's are. The choice is kept in the link (`groups=`)
-- **A Specialist Group's remit is a line of its own under the header**: how many families or genera it covers, and a link to suggest a correction. Opened, which is remembered, it is a table of them, A to Z or sorted by any heading, with what the group leaves out noted below ("Excludes Cathartidae"). A taxon picked there is now a filter like any other: the header counts its species ("205 of 1,336 assessed"), with its chip and Clear all
+- **A Specialist Group's remit is a line of its own under the header**: how many families or genera it covers, and a link to suggest a correction. Opened, which is remembered, it is a table of them, A to Z or sorted by any heading, either way, with what the group leaves out noted below ("Excludes Cathartidae"). A taxon picked there is now a filter like any other: the header counts its species ("205 of 1,336 assessed"), with its chip and Clear all
 - **A taxon's header stays in view while the charts scroll**, not only while filtered. Beside an open species, where it is a third of the column, only while filtered, as before
 - Links to other sites no longer end in an arrow
 - A Specialist Group's link to its site is "About this group", not "IUCN page": 25 of them go to a group's own website
