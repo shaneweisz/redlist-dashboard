@@ -35,9 +35,9 @@ function SpeciesViewSwitch() {
   const { isNewAssessments, setSpeciesView, speciesView } = useDashboard();
   const hasTriage = useHasTriage();
   return (
-    <div role="radiogroup" aria-label="Show the species as" className={PANE_SEGMENTED_CLASS}>
+    <div role="group" aria-label="Show the species as" className={PANE_SEGMENTED_CLASS}>
       {VIEWS.filter((v) => v.view !== "triage" || hasTriage).map(({ view, label, Icon, title }) => (
-        <button key={view} type="button" role="radio" aria-checked={speciesView === view} title={title(isNewAssessments)}
+        <button key={view} type="button" aria-pressed={speciesView === view} title={title(isNewAssessments)}
           onClick={() => setSpeciesView(view)} className={paneSegmentClass(speciesView === view)}>
           <Icon aria-hidden className="size-3.5 shrink-0" />{label}
         </button>
