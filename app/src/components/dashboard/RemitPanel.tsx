@@ -16,25 +16,30 @@ export interface GroupBreakdown { rank: BreakdownRank; rows: BreakdownEntry[]; r
 
 const PLURAL: Record<BreakdownRank, string> = { class: "classes", order: "orders", family: "families", genus: "genera" };
 type Sort = "name" | "count" | "trueAssessed" | "neCount";
-/** Rows shown before "N more", where there are enough more to be worth a click. */
-const FIRST = 5;
-const ALL_UP_TO = 7;
+/** Whether the reader last left a remit open, for every group. */
+const OPEN_KEY = "remit-open";
+const keptOpen = () => { try { return window.localStorage.getItem(OPEN_KEY) === "1"; } catch { return false; } };
+const isCatchAll = (nodeId: string) => SEEDS.groups.some((g) => g.id === nodeId && g.catchAll);
+// "No / Other SSC Group" is what no remit covers.
+const headingOf = (nodeId: string) => (isCatchAll(nodeId) ? "Taxa" : "Remit");
+const CARD = "rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
+const TITLE = "text-sm font-semibold text-zinc-900 dark:text-zinc-100";
 const NUM = "py-1 pr-1.5 text-right tabular-nums";
 // Beside an open species the column has no room for the names and three counts: # Described gives way.
 const DESCRIBED = `${NUM} hidden @[22rem]:table-cell`;
 /** A count that lists its species when clicked. */
 const COUNT = "rounded tabular-nums underline decoration-dotted decoration-zinc-300 dark:decoration-zinc-600 underline-offset-2 hover:decoration-current hover:text-zinc-900 dark:hover:text-zinc-100";
 
-/** In the remit's place while the group's counts are slow to come: not at once, which would only flash. */
-export function RemitPending() {
-  const [slow, setSlow] = React.useState(false);
-  React.useEffect(() => { const t = setTimeout(() => setSlow(true), 1000); return () => clearTimeout(t); }, []);
-  return slow && (
-    <section data-remit-pending aria-label="Remit" className="flex h-52 flex-col rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
-      <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Remit</span>
-      <span className="m-auto inline-block size-5 animate-spin rounded-full border-2 border-zinc-400 border-t-transparent" aria-label="Loading" />
-    </section>
-  );
+/**
+ * In the remit's place while the group's counts are on their way: its closed
+ * line. One that will open has no known length, so the charts wait below the
+ * fold for it, not to be pushed down.
+ */
+export function RemitPending({ nodeId }: { nodeId: string }) {
+  const { breakdownFilter } = useDashboard();
+  const kept = React.useSyncExternalStore(() => () => {}, keptOpen, () => false);
+  const line = <section data-remit-pending aria-label={headingOf(nodeId)} className={CARD}><span className={TITLE}>{headingOf(nodeId)}</span></section>;
+  return kept || breakdownFilter?.nodeId === nodeId ? <div className="h-screen">{line}</div> : line;
 }
 
 /**
@@ -42,31 +47,25 @@ export function RemitPending() {
  * own under the taxon header. The table is counted from the species
  * themselves (summaries.ts's attachColCounts), so it adds up to the header's
  * three counts whatever the seeds' rules name. A count lists its species: the
- * list beside it narrows to that row, in the view the count is of. The
- * most assessed taxa come first and the rest on request, so the charts stay
- * near; a heading sorts by its column. By name every row shows, as whoever
- * sorts so is looking for one.
+ * list beside it narrows to that row, in the view the count is of. A
+ * closed line until opened, so that the charts stay near; then every row, the
+ * most assessed first, or by the column whose heading is pressed.
  */
-export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: string; name: string; breakdown: GroupBreakdown; /** Folded until asked: over the charts' sheet, which was opened for the charts. */ fold?: boolean }) {
+export function RemitPanel({ nodeId, name, breakdown, inSheet = false }: { nodeId: string; name: string; breakdown: GroupBreakdown; /** In the charts' sheet, opened for the charts: always closed to start with. */ inSheet?: boolean }) {
   const { viewMode, breakdownFilter, setBreakdownFilter, switchViewWithBreakdown } = useDashboard();
-  const [unfolded, setUnfolded] = React.useState(false);
-  const open = !fold || unfolded;
+  // Rendered only once the group's counts are in, so never on the server. A link to one of its rows opens it.
+  const [open, setOpen] = React.useState(() => !inSheet && (keptOpen() || breakdownFilter?.nodeId === nodeId));
+  const toggle = () => {
+    setOpen(!open);
+    if (inSheet) return;
+    try { window.localStorage.setItem(OPEN_KEY, open ? "0" : "1"); } catch { /* not kept */ }
+  };
   const [sort, setSort] = React.useState<Sort>("trueAssessed");
-  const [showAll, setShowAll] = React.useState(false);
-  // The button pressed goes with the change: focus moves to the first row it opened, or back to it.
-  const bodyRef = React.useRef<HTMLDivElement>(null);
-  const focusAfter = React.useRef<string | null>(null);
-  const showRows = (all: boolean) => { focusAfter.current = all ? "[data-first-more] button" : "[data-more]"; setShowAll(all); };
-  React.useEffect(() => {
-    if (focusAfter.current) bodyRef.current?.querySelector<HTMLElement>(focusAfter.current)?.focus({ preventScroll: true });
-    focusAfter.current = null;
-  }, [showAll]);
   const [showNames, setShowNames] = React.useState(false);
   const bodyId = React.useId();
   const node = findNode(nodeId);
-  const catchAll = SEEDS.groups.some((g) => g.id === nodeId && g.catchAll);
-  // "No / Other SSC Group" is what no remit covers.
-  const heading = catchAll ? "Taxa" : "Remit";
+  const catchAll = isCatchAll(nodeId);
+  const heading = headingOf(nodeId);
   const { rank, rest } = breakdown;
   // Species with no name at this rank last.
   const rows = React.useMemo(() => [...breakdown.rows].sort((a, b) => Number(!a.name) - Number(!b.name)
@@ -80,15 +79,9 @@ export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: 
   const selected = breakdownFilter && breakdownFilter.nodeId === nodeId && breakdownFilter.rank === rank ? breakdownFilter.name : null;
   const pick = (rowName: string, view: View) => {
     const bd = { nodeId, rank: rank as FilterRank, name: rowName };
-    // Let go of, a row past the first ones stays where it was pressed.
-    if (selectedPast) setShowAll(true);
     if (viewMode !== view) { switchViewWithBreakdown(view, bd); return; }
     setBreakdownFilter(selected === rowName ? null : bd);
   };
-  const canCut = rows.length > ALL_UP_TO && sort !== "name";
-  // Nor cut while the list is narrowed to a row past it.
-  const selectedPast = canCut && !!selected && rows.findIndex((b) => b.name === selected) >= FIRST;
-  const shown = canCut && !showAll && !selectedPast ? rows.slice(0, FIRST) : rows;
   const names = rows.filter((b) => b.name).length + (rest?.names ?? 0);
   const taxa = (n: number) => `${n.toLocaleString()} ${n === 1 ? rank : PLURAL[rank]}`;
 
@@ -108,7 +101,7 @@ export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: 
     const on = selected === b.name;
     const label = b.name ? breakdownDisplayName(rank, b.name) : `No ${rank} recorded`;
     return (
-      <tr key={b.name} data-first-more={b === rows[FIRST] || undefined} className={on ? "bg-amber-50 dark:bg-amber-900/20" : canPick ? "hover:bg-zinc-50 dark:hover:bg-zinc-800/60" : ""}>
+      <tr key={b.name} className={on ? "bg-amber-50 dark:bg-amber-900/20" : canPick ? "hover:bg-zinc-50 dark:hover:bg-zinc-800/60" : ""}>
         <td className="truncate py-1 pl-1.5 pr-2">
           {canPick ? (
             <button type="button" aria-pressed={on} onClick={() => pick(b.name, viewMode)} title={`${on ? "Stop listing" : "List"} only ${label}`}
@@ -129,42 +122,28 @@ export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: 
     );
   };
   const TEXT_BUTTON = "text-left underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100";
-  // The last row: the ones not shown, and those past the 40 the data keeps of a group
-  // (summaries.ts's BREAKDOWN_MAX_ROWS), which can't be listed.
-  const cut = rows.slice(shown.length);
-  const sum = (k: "count" | "neCount" | "trueAssessed") => cut.reduce((t, b) => t + b[k], rest?.[k] ?? 0);
-  const more = cut.filter((b) => b.name).length + (rest?.names ?? 0);
-  const moreText = `${more.toLocaleString()} ${cut.length ? "more" : "smaller"} ${more === 1 ? rank : PLURAL[rank]}`;
-  const title = (
-    <>
-      <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{heading}</span>
-      <span className="hidden whitespace-nowrap @[22rem]:inline">{taxa(names)}</span>
-    </>
-  );
+  // The data keeps a group's 40 largest taxa (summaries.ts's BREAKDOWN_MAX_ROWS) and the sum of the rest.
   return (
-    <section data-remit aria-label={heading} className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+    <section data-remit aria-label={heading} className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        {fold ? (
-          <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setUnfolded(!unfolded)} className="group flex items-baseline gap-2 rounded text-left">
-            {title}
-            <LuChevronDown aria-hidden className={`size-3.5 self-center text-zinc-400 transition-transform group-hover:text-zinc-900 dark:group-hover:text-zinc-100 ${open ? "rotate-180" : ""}`} />
-          </button>
-        ) : <div className="flex items-baseline gap-2">{title}</div>}
+        <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={toggle} className="group flex items-baseline gap-2 rounded text-left">
+          <span className={TITLE}>{heading}</span>
+          <span className="hidden whitespace-nowrap @[22rem]:inline">{taxa(names)}</span>
+          <LuChevronDown aria-hidden className={`size-3.5 self-center text-zinc-400 transition-transform group-hover:text-zinc-900 dark:group-hover:text-zinc-100 ${open ? "rotate-180" : ""}`} />
+        </button>
         {/* The reader most likely to spot a wrong remit is a member of the group:
             a draft email to the maintainer with the remit written out. */}
-        {open && (
-          <a href={buildBreakdownCorrectionMailto({ groupLabel: name, lists: node && !catchAll ? remitLists(node.filter) : [],
-            scopeText: catchAll ? "the species no other Specialist Group listed with it holds"
-              : `all ${(node?.filter.taxonGroups ?? []).join(", ").replace(/_/g, " ")}`,
-            pageUrl: typeof window !== "undefined" ? window.location.href : undefined })}
-            aria-label={catchAll ? undefined : "Remit look wrong? Suggest a correction"}
-            className="inline-flex shrink-0 items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100">
-            <FaFlag size={9} aria-hidden className="shrink-0" />
-            <span>{!catchAll && <span className="hidden @[26rem]:inline">Remit look wrong? </span>}Suggest a correction</span>
-          </a>
-        )}
+        <a href={buildBreakdownCorrectionMailto({ groupLabel: name, lists: node && !catchAll ? remitLists(node.filter) : [],
+          scopeText: catchAll ? "the species no other Specialist Group listed with it holds"
+            : `all ${(node?.filter.taxonGroups ?? []).join(", ").replace(/_/g, " ")}`,
+          pageUrl: typeof window !== "undefined" ? window.location.href : undefined })}
+          aria-label={catchAll ? undefined : "Remit look wrong? Suggest a correction"}
+          className="inline-flex shrink-0 items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100">
+          <FaFlag size={9} aria-hidden className="shrink-0" />
+          <span>{!catchAll && <span className="hidden @[26rem]:inline">Remit look wrong? </span>}Suggest a correction</span>
+        </a>
       </div>
-      <div id={bodyId} ref={bodyRef} hidden={!open} className="-mx-1.5 mt-1.5">
+      <div id={bodyId} hidden={!open} className="-mx-1.5 mt-1.5">
         <table className="w-full table-fixed">
           <colgroup>
             <col />
@@ -181,22 +160,20 @@ export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: 
             </tr>
           </thead>
           <tbody>
-            {shown.map(line)}
-            {(cut.length > 0 || rest) && (
+            {rows.map(line)}
+            {rest && (
               <tr>
-                <td className="truncate py-1 pl-1.5">{cut.length > 0 ? <button type="button" data-more onClick={() => showRows(true)} className={TEXT_BUTTON}>{moreText}</button> : moreText}</td>
-                <td className={DESCRIBED}>{sum("count").toLocaleString()}</td>
-                <td className={NUM}>{sum("trueAssessed").toLocaleString()}</td>
-                <td className={NUM}>{sum("neCount").toLocaleString()}</td>
+                <td className="truncate py-1 pl-1.5">{rest.names.toLocaleString()} smaller {rest.names === 1 ? rank : PLURAL[rank]}</td>
+                <td className={DESCRIBED}>{rest.count.toLocaleString()}</td>
+                <td className={NUM}>{rest.trueAssessed.toLocaleString()}</td>
+                <td className={NUM}>{rest.neCount.toLocaleString()}</td>
               </tr>
             )}
           </tbody>
         </table>
-        {/* What the rows leave out always, as a count shown may be without it (Small Carnivore SG's
-            Mustelidae has no otters); what is held by finer names with the rest of a long remit. */}
-        {((cut.length === 0 && only.length > 0) || excludes.length > 0) && (
+        {(only.length > 0 || excludes.length > 0) && (
           <p data-remit-exceptions className="px-1.5 mt-1.5">
-            {cut.length === 0 && only.length > 0 && (
+            {only.length > 0 && (
               <>
                 By {onlyRank}, not {rank}: {manyOnly && !showNames ? `${only.length.toLocaleString()} named` : list(only)}.{" "}
                 {manyOnly && <button type="button" aria-expanded={showNames} onClick={() => setShowNames(!showNames)} className={TEXT_BUTTON}>{showNames ? "Hide names" : "Show names"}</button>}{" "}
@@ -204,9 +181,6 @@ export function RemitPanel({ nodeId, name, breakdown, fold = false }: { nodeId: 
             )}
             {excludes.length > 0 && <>Excludes {list(excludes)}.</>}
           </p>
-        )}
-        {canCut && showAll && !selectedPast && (
-          <button type="button" onClick={() => showRows(false)} className={`mx-1.5 mt-1 ${TEXT_BUTTON}`}>Show fewer</button>
         )}
       </div>
     </section>

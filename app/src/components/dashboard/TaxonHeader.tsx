@@ -212,8 +212,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
         <div className={`h-9 ${row ? "@[40rem]:hidden" : ""}`} />
         {switcher}
       </div>
-      {/* Its Remit, whose length isn't known, comes above the charts: they wait below the fold for it, not to be pushed down. */}
-      {views && pendingGroup && !selectedRowMissing && <div className="h-screen"><RemitPending /></div>}
+      {views && pendingGroup && !selectedRowMissing && <RemitPending nodeId={id} />}
       </>
     );
   }
@@ -398,7 +397,7 @@ export function TaxonHeader({ row = false, views = true }: { row?: boolean; /** 
     {explainOpen && canExplain && !matches && <DescribedExplanation groups={groups} row={row} />}
     </div>
     {/* A card of its own, so that the header can stick without it. */}
-    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} fold={!views} />}
+    {remit && <RemitPanel key={selectedRow.id} nodeId={selectedRow.id} name={selectedRow.name} breakdown={remit} inSheet={!views} />}
     </>
   );
 }
