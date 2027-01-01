@@ -1,17 +1,8 @@
-# Guiding principles
-
-For choosing when a decision isn't obvious. When two of these conflict, say which one you traded away.
-
-1. **Numbers people can trust.** Accuracy comes first. A count links to where it can be checked, and where it differs from the source's own figure (Catalogue of Life, GBIF, the Red List's Table 1a) we can say why. Name the source without taking its side: "lumped in Catalogue of Life", not "lumped". Where a recognised method or authority exists, follow it instead of inventing one.
-2. **For Red List assessors and Specialist Groups.** Ask whether they would use it and agree with it. When unsure whether a GBIF record belongs, show it, labelled, and let them filter.
-3. **Simple enough to explain.** Before adding a rule, a file, a column or a control, ask whether it is a net improvement or something to regret, and remove a feature nobody uses. The sync and the matching should take a few sentences to explain; keep their specs (docs/sync.md, docs/specs/) in step with the code. Prefer a rule that can be explained to a patch for one species.
-4. **The lasting fix.** There is no deadline. Earlier behaviour and old links don't bind us where they were wrong. A cheaper step for now is fine when it is called that.
-5. **A quiet, fast, consistent interface.** Few words, and one term for one thing. A spinner while loading, never a zero or a stale value. Whole lists, not "+ n more". Nothing clipped by accident, and nothing that jumps as it loads.
-6. **Respect the sources.** Restricted Red List data (range and habitat maps) stays behind sign-in, and each source's terms and rate limits are kept.
-
 # Working conventions for this repo
 
 These apply to anyone (or any agent) opening a PR against redlist-dashboard, not just a specific assistant's preferences.
+
+For what decisions here have been weighed against, see [docs/principles.md](docs/principles.md). It describes judgment and is not a rule list.
 
 ## Keep the PR description current
 

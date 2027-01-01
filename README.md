@@ -96,6 +96,7 @@ The app is Next.js, React and TypeScript, with DuckDB querying Parquet files, Ma
 - [docs/sync.md](docs/sync.md): the monthly sync, and how to run it
 - [docs/build.md](docs/build.md): building and deploying
 - [docs/specs/](docs/specs): the rules for matching, described species lists and places
+- [docs/principles.md](docs/principles.md): what decisions about the dashboard are weighed against
 - [app/scripts/README.md](app/scripts/README.md): every script and npm command
 - [CHANGELOG.md](CHANGELOG.md): what has changed
 - [CLAUDE.md](CLAUDE.md): conventions for contributors, human or not
